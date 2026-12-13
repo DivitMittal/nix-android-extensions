@@ -1,0 +1,22 @@
+# nix-android extension modules. Plain Nix (no flake-parts), so a consumer can
+# also `import` this file directly. Each module is an ordinary Nix module for
+# nix-android's `lib.mkDevice`; `default` imports all of them. Selective
+# imports must also include `extensions`.
+let
+  all = {imports = [./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./managed-config.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./thunderbird.nix ./titanium.nix ./vector.nix];};
+in {
+  inherit all;
+  default = all;
+  enforcedoze = import ./enforcedoze.nix;
+  extensions = import ./extensions.nix;
+  kernelsu = import ./kernelsu.nix;
+  keyboard = import ./keyboard.nix;
+  koreader = import ./koreader.nix;
+  managed-config = import ./managed-config.nix;
+  rexpocket = import ./rexpocket.nix;
+  sounds = import ./sounds.nix;
+  syncthing = import ./syncthing.nix;
+  thunderbird = import ./thunderbird.nix;
+  titanium = import ./titanium.nix;
+  vector = import ./vector.nix;
+}
