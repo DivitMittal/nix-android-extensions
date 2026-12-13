@@ -125,6 +125,7 @@ in {
     pythonPath = mkOption {
       type = types.listOf types.path;
       default = [./keyboard];
+      defaultText = lib.literalExpression "[./keyboard]";
       description = "PYTHONPATH for ksu.py; must provide the shared `deploy` module.";
     };
   };

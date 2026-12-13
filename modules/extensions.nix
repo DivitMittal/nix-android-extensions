@@ -3,13 +3,12 @@
 # Upstream nix-android only converges what adb-shell primitives can reach
 # (apps, settings, IMEs, permissions). Anything else a device needs, such as
 # shared-storage payloads, settings imports or root tooling, is declared here
-# as controller-side tools and tests. hosts/android/enum.nix lifts
-# `extensions.packages` / `extensions.checks` into the flake's per-system
-# `packages` / `checks`, so `nix run .#m1-keyboard` and `nix flake check`
-# keep working.
+# as controller-side tools and tests. The consuming flake lifts
+# `extensions.packages` / `extensions.checks` into its per-system `packages` /
+# `checks`, so `nix run .#m1-keyboard` and `nix flake check` keep working.
 #
-# Modules may take `pkgs` (the controller's nixpkgs, set per system by
-# enum.nix) and `flake` ({self, inputs}) as module arguments.
+# Modules take `pkgs` (the controller's nixpkgs, which the consumer sets via
+# `_module.args`) as a module argument.
 {
   config,
   lib,
@@ -42,6 +41,20 @@ in {
       type = types.lazyAttrsOf types.package;
       default = {};
       description = "Device-free tests for this device, exported as flake checks.";
+    };
+    shared = mkOption {
+      type = types.attrsOf types.path;
+      readOnly = true;
+      default = {
+        keyboard = ./keyboard;
+        lib = ./lib;
+      };
+      defaultText = lib.literalExpression "{ keyboard = ./keyboard; lib = ./lib; }";
+      description = ''
+        Python helpers a device's own tools can put on `PYTHONPATH`:
+        `keyboard` (`deploy`: AdbDevice, root_shell) and `lib` (`prefs` and the
+        reconcilers).
+      '';
     };
   };
 }

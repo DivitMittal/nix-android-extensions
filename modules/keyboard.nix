@@ -18,6 +18,7 @@ in {
     layout = mkOption {
       type = types.path;
       default = shared + /layout.xml;
+      defaultText = lib.literalExpression "./keyboard/layout.xml";
       description = "Unexpected Keyboard layout XML to install.";
     };
     driver = mkOption {
