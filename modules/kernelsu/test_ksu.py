@@ -1,11 +1,12 @@
-"""Device-free checks for the KernelSU module planner."""
+"""Device-free checks for the KernelSU/Magisk module planner."""
 
 import base64
 import hashlib
 import io
 import json
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -285,6 +286,85 @@ class KsuTests(unittest.TestCase):
                 ksu.main()
         root.assert_not_called()
 
+
+    def test_magisk_modules_reads_flag_files(self):
+        listing = "\n".join([
+            "@ /data/adb/modules/off", "+ disable", "description=Disabled module",
+            "@ /data/adb/modules/gone", "+ remove",
+            "@ /data/adb/modules/fresh", "+ update", "description=Active copy",
+            "@ /data/adb/modules_update/fresh", "+ disable", "description=Staged copy",
+            "@ /data/adb/modules_update/new",
+        ])
+        with patch.object(ksu, "BACKEND", "magisk"), patch("ksu.deploy.root_shell", return_value=listing):
+            listed = ksu.modules(FakeDevice([]))
+        self.assertEqual(listed["off"], {"id": "off", "enabled": False, "remove": False, "update": False, "description": "Disabled module"})
+        self.assertTrue(listed["gone"]["remove"])
+        # A staged copy's own flags are ignored; the active description wins.
+        self.assertEqual(listed["fresh"], {"id": "fresh", "enabled": True, "remove": False, "update": True, "description": "Active copy"})
+        self.assertTrue(listed["new"]["update"])
+        with patch.object(ksu, "BACKEND", "magisk"), patch("ksu.deploy.root_shell", return_value="@ /data/adb/modules/bad;id"):
+            with self.assertRaises(RuntimeError):
+                ksu.modules(FakeDevice([]))
+
+    def test_magisk_apply_installs_and_sets_disable_flag(self):
+        device = FakeDevice([])
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "module.zip"
+            archive.write_bytes(b"pinned")
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            device.digest = digest
+            with patch.object(ksu, "BACKEND", "magisk"), redirect_stdout(io.StringIO()), \
+                 patch("ksu.modules", side_effect=({}, {"example-module": {"id": "example-module", "enabled": False}})), \
+                 patch("ksu.receipt", side_effect=(None, None, digest)), \
+                 patch("ksu.locate", return_value="/data/adb/modules_update/example-module"):
+                self.assertEqual(ksu.reconcile(device, [("example-module", archive, digest, False)], True), 0)
+        commands = [" ".join(command) for command in device.commands]
+        self.assertIn("su -c magisk --install-module /data/local/tmp/m1-ksu.test/module.zip", commands)
+        self.assertIn("su -c touch /data/adb/modules/example-module/disable", commands)
+        self.assertFalse(any("ksud" in command for command in commands))
+
+    def test_magisk_absent_module_gets_remove_flag(self):
+        device = FakeDevice([])
+        with patch.object(ksu, "BACKEND", "magisk"), redirect_stdout(io.StringIO()), \
+             patch("ksu.modules", side_effect=({"gone": {"id": "gone", "remove": False}}, {"gone": {"remove": True}})), \
+             patch("ksu.deploy.root_shell") as shell:
+            self.assertEqual(ksu.reconcile(device, [("gone", None, None, None)], True), 0)
+        shell.assert_called_once_with(device, "touch", "/data/adb/modules/gone/remove")
+
+    def test_magisk_receipt_adopts_legacy_receipt(self):
+        with patch("ksu.deploy.root_shell", return_value="abc") as shell:
+            with patch.object(ksu, "BACKEND", "magisk"):
+                self.assertEqual(ksu.receipt(FakeDevice([]), "m"), "abc")
+            self.assertIn("/data/adb/modules/m/.infra-nixcfg-sha256", shell.call_args.args[-1])
+            ksu.receipt(FakeDevice([]), "m")
+            self.assertNotIn(ksu.LEGACY_RECEIPT, shell.call_args.args[-1])
+
+    def test_magisk_rejects_kernelsu_only_settings(self):
+        with tempfile.TemporaryDirectory() as directory, redirect_stderr(io.StringIO()), \
+             patch("sys.argv", ["ksu.py", "--backend", "magisk", "--manifest", str(manifest(directory)), "--serial", "B1",
+                                "--identity", "ro.product.model=C69_M_STAR", "--root", "root.json", "plan"]):
+            with self.assertRaises(SystemExit):
+                ksu.main()
+        self.assertEqual(ksu.BACKEND, "kernelsu")
+
+    def test_magisk_main_checks_magisk_not_ksud(self):
+        device = FakeDevice([])
+        calls = []
+
+        def shell(_device, *args):
+            calls.append(args)
+            if args == ("magisk", "-V"):
+                raise subprocess.CalledProcessError(127, "magisk")
+            return ""
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(ksu, "BACKEND", "kernelsu"), \
+             patch("sys.argv", ["ksu.py", "--backend", "magisk", "--manifest", str(manifest(directory)), "--serial", "B1",
+                                "--identity", "ro.product.model=CPH2767", "plan"]), \
+             patch("ksu.deploy.AdbDevice", return_value=device), patch("ksu.deploy.require_root"), \
+             patch("ksu.deploy.root_shell", side_effect=shell):
+            with self.assertRaisesRegex(RuntimeError, "magisk is not available"):
+                ksu.main()
+        self.assertEqual(calls, [("magisk", "-V")])
 
 if __name__ == "__main__":
     unittest.main()
