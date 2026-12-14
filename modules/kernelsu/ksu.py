@@ -576,6 +576,70 @@ def read_uninstall(path):
     return packages
 
 
+DISABLE_SCRIPT = "/data/adb/service.d/extensions-disable.sh"
+
+
+def disable_script(packages):
+    # ColorOS re-enables opex apps on every boot, so a KernelSU service.d script re-disables
+    # them once boot completes.
+    lines = [
+        "#!/system/bin/sh",
+        "# Managed by nix-android-extensions (extensions.<root manager>.disable). Do not edit.",
+        'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 5; done',
+        "sleep 20",
+    ] + [f"pm disable-user --user 0 {p} >/dev/null 2>&1" for p in sorted(packages)]
+    return "".join(f"{line}\n" for line in lines)
+
+
+def reconcile_disable(device, packages, apply):
+    # Apps neither App Nuker (non-system partitions like /mnt/opex) nor `pm uninstall` can reach.
+    # Only declared packages are touched; dropping one from the list leaves it disabled.
+    status = reconcile_disable_script(device, packages, apply)
+    installed = {line.removeprefix("package:") for line in device.shell("pm", "list", "packages", "--user", "0").splitlines()}
+    disabled = {line.removeprefix("package:") for line in device.shell("pm", "list", "packages", "-d", "--user", "0").splitlines()}
+    pending = sorted((packages & installed) - disabled)
+    if not pending:
+        print("disable list: match")
+        return status
+    for package in pending:
+        print(f"disable {package}")
+        if apply:
+            deploy.root_shell(device, "pm", "disable-user", "--user", "0", package)
+    return status if apply else 3
+
+
+def reconcile_disable_script(device, packages, apply):
+    expected = disable_script(packages) if packages else ""
+    current = deploy.root_shell(device, "sh", "-c", f"cat {DISABLE_SCRIPT} 2>/dev/null || true")
+    if current.strip() == expected.strip():
+        print("disable boot script: match")
+        return 0
+    print("disable boot script: " + ("update" if expected else "remove"))
+    if not apply:
+        return 3
+    if not expected:
+        deploy.root_shell(device, "rm", "-f", DISABLE_SCRIPT)
+        return 0
+    remote = "/data/local/tmp/extensions-disable.sh"
+    with tempfile.TemporaryDirectory(prefix="ksu-") as directory:
+        local = Path(directory) / "extensions-disable.sh"
+        local.write_text(expected, encoding="utf-8")
+        device.adb("push", str(local), remote)
+    deploy.root_shell(device, "sh", "-c", (
+        f"set -e; mkdir -p {DISABLE_SCRIPT.rsplit('/', 1)[0]}; cat {remote} > {DISABLE_SCRIPT}; "
+        f"rm -f {remote}; chmod 755 {DISABLE_SCRIPT}"
+    ))
+    return 0
+
+
+def read_disable(path):
+    packages = set(json.loads(path.read_text(encoding="utf-8")))
+    bad = sorted(p for p in packages if not PACKAGE.fullmatch(p) or p in PROTECTED)
+    if bad:
+        raise ValueError(f"Invalid disable declaration: {bad}")
+    return packages
+
+
 NUKER_DIR = "/data/adb/system_app_nuker"
 NUKER_LIST = f"{NUKER_DIR}/nuke_list.txt"
 NUKER_SCRIPT = "/data/adb/modules/system_app_nuker/nuke.sh"
@@ -620,6 +684,45 @@ def read_nuke(path):
     if bad:
         raise ValueError(f"Invalid app nuker declaration: {bad}")
     return packages
+
+
+NUKER_RAW = f"{NUKER_DIR}/raw_whiteouts.txt"
+WHITEOUT = re.compile(r"/(system|system_ext|product|vendor|odm|my_[a-z_]+)(/[A-Za-z0-9_.@+-]+)+")
+
+
+def reconcile_whiteouts(device, paths, apply):
+    # raw_whiteouts.txt holds bare paths App Nuker hides at boot, for preinstalls pm can't
+    # attribute to a system APK (ColorOS del-app dirs, opex images).
+    raw = deploy.root_shell(device, "sh", "-c", f"cat {NUKER_RAW} 2>/dev/null || true")
+    current = {line.strip() for line in raw.splitlines() if line.strip() and not line.startswith("#")}
+    if current == paths:
+        print("app nuker whiteouts: match")
+        return 0
+    for path in sorted(paths - current):
+        print(f"app nuker: hide {path}")
+    for path in sorted(current - paths):
+        print(f"app nuker: unhide {path}")
+    if not apply:
+        return 3
+    remote = "/data/local/tmp/raw_whiteouts.txt"
+    with tempfile.TemporaryDirectory(prefix="ksu-") as directory:
+        local = Path(directory) / "raw_whiteouts.txt"
+        local.write_text("".join(f"{p}\n" for p in sorted(paths)), encoding="utf-8")
+        device.adb("push", str(local), remote)
+    deploy.root_shell(device, "sh", "-c", (
+        f"set -e; cp -f {NUKER_RAW} {NUKER_RAW}.old 2>/dev/null || true; "
+        f"cat {remote} > {NUKER_RAW}; rm -f {remote}; sh {NUKER_SCRIPT}"
+    ))
+    print("app nuker: whiteouts written, reboot to apply")
+    return 0
+
+
+def read_whiteouts(path):
+    paths = set(json.loads(path.read_text(encoding="utf-8")))
+    bad = sorted(p for p in paths if not WHITEOUT.fullmatch(p) or "/.." in p or "/./" in p)
+    if bad:
+        raise ValueError(f"Invalid whiteout declaration: {bad}")
+    return paths
 
 
 DUCK_CONFIG = "/data/adb/modules/duckusb_zygisk/config.json"
@@ -843,8 +946,10 @@ def main():
     parser.add_argument("--duck", type=Path, help="JSON of DuckUSB config keys and targets")
     parser.add_argument("--hma", type=Path, help="JSON of HMA-OSS config keys and per-app scope")
     parser.add_argument("--nuke", type=Path, help="JSON list of system packages System App Nuker removes")
+    parser.add_argument("--whiteouts", type=Path, help="JSON list of raw paths System App Nuker hides")
     parser.add_argument("--vector", type=Path, help="JSON of Vector module -> app scope list")
     parser.add_argument("--uninstall", type=Path, help="JSON list of preinstalled user apps to pm uninstall")
+    parser.add_argument("--disable", type=Path, help="JSON list of apps to pm disable-user as root")
     parser.add_argument("command", choices=("plan", "apply"), nargs="?", default="plan")
     args = parser.parse_args()
     if args.backend == "magisk" and (args.root or args.hiding):
@@ -904,10 +1009,14 @@ def main():
         status = max(status, reconcile_hma(device, read_hma(args.hma), args.command == "apply"))
     if args.nuke is not None:
         status = max(status, reconcile_nuke(device, read_nuke(args.nuke), args.command == "apply"))
+    if args.whiteouts is not None:
+        status = max(status, reconcile_whiteouts(device, read_whiteouts(args.whiteouts), args.command == "apply"))
     if args.vector is not None:
         status = max(status, reconcile_vector(device, read_vector(args.vector), args.command == "apply"))
     if args.uninstall is not None:
         status = max(status, reconcile_uninstall(device, read_uninstall(args.uninstall), args.command == "apply"))
+    if args.disable is not None:
+        status = max(status, reconcile_disable(device, read_disable(args.disable), args.command == "apply"))
     return status
 
 

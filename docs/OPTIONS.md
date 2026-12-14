@@ -291,11 +291,59 @@ null
 
 
 
+## extensions\.kernelsu\.appNukerWhiteouts
+
+
+
+Raw paths System App Nuker hides at boot (its raw_whiteouts\.txt), e\.g\. ColorOS del-app installers; reboot to apply\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/kernelsu\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/kernelsu.nix)
+
+
+
 ## extensions\.kernelsu\.detach
 
 
 
 Packages zygisk-detach hides from Play Store updates, written exactly\. The same list becomes Aurora Store’s update blacklist\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/kernelsu\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/kernelsu.nix)
+
+
+
+## extensions\.kernelsu\.disable
+
+
+
+Apps neither App Nuker nor ` pm uninstall ` can reach (e\.g\. ColorOS opex apps), kept ` pm disable-user --user 0 ` now and on every boot via a service\.d script\. Dropping an entry does not re-enable it\.
 
 
 
@@ -1005,11 +1053,59 @@ null
 
 
 
+## extensions\.magisk\.appNukerWhiteouts
+
+
+
+Raw paths System App Nuker hides at boot (its raw_whiteouts\.txt), e\.g\. ColorOS del-app installers; reboot to apply\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
 ## extensions\.magisk\.detach
 
 
 
 Packages zygisk-detach hides from Play Store updates, written exactly\. The same list becomes Aurora Store’s update blacklist\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.disable
+
+
+
+Apps neither App Nuker nor ` pm uninstall ` can reach (e\.g\. ColorOS opex apps), kept ` pm disable-user --user 0 ` now and on every boot via a service\.d script\. Dropping an entry does not re-enable it\.
 
 
 
@@ -2375,8 +2471,6 @@ config.device.name
 
 ## extensions\.syncthing\.settings
 
-
-
 App SharedPreferences (keys from the app’s Constants\.java)\.
 
 
@@ -2489,6 +2583,8 @@ lazy attribute set of raw value
 
 
 ## extensions\.thunderbird\.passwordSecret
+
+
 
 age-encrypted ` accountName=appPassword ` file for non-OAuth accounts\.
 

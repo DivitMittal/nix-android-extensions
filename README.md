@@ -117,7 +117,7 @@ extensions.kernelsu = {
   modules.old_module.absent = true;            # uninstall
   rootGrants = import ./root.nix;
   detach = import ./zygisk-detach.nix;          # also Aurora's blacklist
-  # shellscaled, hiding, duckusb, hma, appNuker, vectorScopes, uninstall
+  # shellscaled, hiding, duckusb, hma, appNuker, appNukerWhiteouts, vectorScopes, uninstall, disable
 };
 ```
 

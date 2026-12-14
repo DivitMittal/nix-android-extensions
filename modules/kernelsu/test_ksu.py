@@ -192,6 +192,37 @@ class KsuTests(unittest.TestCase):
             self.assertEqual(ksu.reconcile_uninstall(device, {"a.b"}, True), 0)
         self.assertIn(("pm", "uninstall", "--user", "0", "a.b"), device.commands)
 
+    def test_disable_only_targets_enabled_packages(self):
+        class Device(FakeDevice):
+            def shell(self, *args):
+                self.commands.append(args)
+                if args[:3] == ("pm", "list", "packages"):
+                    return "package:c.d" if "-d" in args else "package:a.b\npackage:c.d"
+                return ""
+        device = Device([])
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(ksu.reconcile_disable(device, {"x.y", "c.d"}, False), 3)  # boot script missing
+            self.assertEqual(ksu.reconcile_disable(device, {"a.b"}, False), 3)
+            self.assertEqual(ksu.reconcile_disable(device, {"a.b"}, True), 0)
+        self.assertIn(("su", "-c", "pm disable-user --user 0 a.b"), device.commands)
+        script = ksu.disable_script({"a.b"})
+        self.assertTrue(script.startswith("#!/system/bin/sh\n"))
+        self.assertIn("pm disable-user --user 0 a.b", script)
+
+    def test_whiteouts_drift_and_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "w.json"
+            path.write_text(json.dumps(["/my_stock/del-app/Pictorial"]), encoding="utf-8")
+            self.assertEqual(ksu.read_whiteouts(path), {"/my_stock/del-app/Pictorial"})
+            for bad in ("/data/app/x", "/my_stock/../data", "relative/path"):
+                path.write_text(json.dumps([bad]), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    ksu.read_whiteouts(path)
+        device = FakeDevice([])
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(ksu.reconcile_whiteouts(device, set(), False), 0)
+            self.assertEqual(ksu.reconcile_whiteouts(device, {"/my_stock/opex/Omoji.opex"}, False), 3)
+
     def test_nuke_list_drift_and_validation(self):
         device = FakeDevice([])
         listed = "com.a.b /product/app/B/B.apk B\n"

@@ -97,6 +97,8 @@ backend: {
       nuke = nullOrJson "${prefix}-app-nuker.json" cfg.appNuker;
       vector = nullOrJson "${prefix}-vector-scopes.json" cfg.vectorScopes;
       uninstall = nullOrJson "${prefix}-uninstall.json" cfg.uninstall;
+      disable = nullOrJson "${prefix}-disable.json" cfg.disable;
+      whiteouts = nullOrJson "${prefix}-app-nuker-whiteouts.json" cfg.appNukerWhiteouts;
     }
     // lib.optionalAttrs kernelsu {
       root = nullOrJson "${prefix}-ksu-root.json" cfg.rootGrants;
@@ -142,6 +144,8 @@ in {
       appNuker = nullOr packages "System packages System App Nuker removes, written exactly; reboot to apply.";
       vectorScopes = nullOr (types.attrsOf packages) "Vector (LSPosed) module -> app scope list.";
       uninstall = nullOr packages "Preinstalled user apps to `pm uninstall --user 0`.";
+      disable = nullOr packages "Apps neither App Nuker nor `pm uninstall` can reach (e.g. ColorOS opex apps), kept `pm disable-user --user 0` now and on every boot via a service.d script. Dropping an entry does not re-enable it.";
+      appNukerWhiteouts = nullOr packages "Raw paths System App Nuker hides at boot (its raw_whiteouts.txt), e.g. ColorOS del-app installers; reboot to apply.";
 
       pythonPath = mkOption {
         type = types.listOf types.path;
