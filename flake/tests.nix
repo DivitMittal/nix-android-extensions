@@ -23,11 +23,7 @@
         ../examples/device.nix
         {_module.args.pkgs = pkgs;}
       ];
-      lockFile = builtins.toFile "example-apps.lock.json" (builtins.toJSON {
-        abi = "arm64-v8a";
-        lockedAt = 0;
-        packages = {};
-      });
+      lockFile = ../examples/apps.lock.json;
     };
     inherit (example.config) extensions;
     src = ../modules;
