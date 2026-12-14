@@ -949,6 +949,422 @@ absolute path
 
 
 
+## extensions\.magisk\.enable
+
+
+
+Whether to enable the Magisk module and root-settings reconciler\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.appNuker
+
+
+
+System packages System App Nuker removes, written exactly; reboot to apply\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.detach
+
+
+
+Packages zygisk-detach hides from Play Store updates, written exactly\. The same list becomes Aurora Store’s update blacklist\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.duckusb
+
+
+
+DuckUSB (Zygisk) config keys and targets; unlisted keys keep their device value\.
+
+
+
+*Type:*
+null or (attribute set of anything)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.hma
+
+
+
+HMA-OSS config, in the app’s own export format minus ` configVersion `\.
+
+
+
+*Type:*
+null or (attribute set of anything)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.identity
+
+
+
+getprop values the device must report before anything is read as root or changed\. At least one is required\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.modules
+
+
+
+Magisk modules by ID; each name must equal the zip’s module\.prop ` id= `\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.modules\.\<name>\.enable
+
+
+
+Whether the module stays enabled after install\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.modules\.\<name>\.absent
+
+
+
+Uninstall this module instead of installing it\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.modules\.\<name>\.archive
+
+
+
+Module zip to install\. Takes precedence over ` url `\.
+
+
+
+*Type:*
+null or absolute path
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.modules\.\<name>\.order
+
+
+
+Install order; lower goes first (e\.g\. a Zygisk framework before modules whose installer needs it)\. Ties keep name order\.
+
+
+
+*Type:*
+signed integer
+
+
+
+*Default:*
+
+```nix
+100
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.modules\.\<name>\.sha256
+
+
+
+Hash of the module zip at ` url `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.modules\.\<name>\.url
+
+
+
+Release URL of the module zip, fetched with ` sha256 `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.pythonPath
+
+
+
+PYTHONPATH for ksu\.py; must provide the shared ` deploy ` module\.
+
+
+
+*Type:*
+list of absolute path
+
+
+
+*Default:*
+
+```nix
+[./keyboard]
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.shellscaled
+
+
+
+Shellscaled client preferences (` hostname `, ` magicDNS `, ` acceptRoutes `), applied when the ` shellscaled ` module is declared and enabled\.
+
+
+
+*Type:*
+null or (attribute set of anything)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.uninstall
+
+
+
+Preinstalled user apps to ` pm uninstall --user 0 `\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
+## extensions\.magisk\.vectorScopes
+
+
+
+Vector (LSPosed) module -> app scope list\.
+
+
+
+*Type:*
+null or (attribute set of list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/magisk\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/magisk.nix)
+
+
+
 ## extensions\.managedConfig\.apps
 
 
@@ -2073,8 +2489,6 @@ lazy attribute set of raw value
 
 
 ## extensions\.thunderbird\.passwordSecret
-
-
 
 age-encrypted ` accountName=appPassword ` file for non-OAuth accounts\.
 

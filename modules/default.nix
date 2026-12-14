@@ -3,7 +3,7 @@
 # nix-android's `lib.mkDevice`; `default` imports all of them. Selective
 # imports must also include `extensions`.
 let
-  all = {imports = [./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./managed-config.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./thunderbird.nix ./titanium.nix ./vector.nix];};
+  all = {imports = [./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./magisk.nix ./managed-config.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./thunderbird.nix ./titanium.nix ./vector.nix];};
 in {
   inherit all;
   default = all;
@@ -12,6 +12,7 @@ in {
   kernelsu = import ./kernelsu.nix;
   keyboard = import ./keyboard.nix;
   koreader = import ./koreader.nix;
+  magisk = import ./magisk.nix;
   managed-config = import ./managed-config.nix;
   rexpocket = import ./rexpocket.nix;
   sounds = import ./sounds.nix;

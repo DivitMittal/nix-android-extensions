@@ -1,4 +1,4 @@
-"""Plan or apply a device's pinned KernelSU/ReSukiSU modules and root-side settings."""
+"""Plan or apply a device's pinned root-manager modules (KernelSU/ReSukiSU or Magisk) and root-side settings."""
 
 import argparse
 import base64
@@ -20,6 +20,15 @@ import deploy
 # check their own files) flag any extra file as "Module files corrupted".
 RECEIPTS = "/data/adb/infra-nixcfg"
 MODULE_ID = re.compile(r"[A-Za-z][A-Za-z0-9._-]+")
+ACTIVE = "/data/adb/modules"
+STAGED = "/data/adb/modules_update"
+# Where infra-nixCfg's former B1 Magisk tool kept its receipt, inside the module.
+LEGACY_RECEIPT = ".infra-nixcfg-sha256"
+
+# "kernelsu" drives ksud; "magisk" drives the magisk CLI and its module flag files.
+# Set once from --backend.
+BACKEND = "kernelsu"
+MANAGER = {"kernelsu": "KernelSU", "magisk": "Magisk"}
 
 
 def ksu(device, *args):
@@ -27,6 +36,8 @@ def ksu(device, *args):
 
 
 def modules(device):
+    if BACKEND == "magisk":
+        return magisk_modules(device)
     raw = ksu(device, "module", "list")
     try:
         listed = json.loads(raw or "[]")
@@ -43,14 +54,81 @@ def modules(device):
     return result
 
 
+def magisk_modules(device):
+    """Magisk keeps no module database: each module is a directory under ACTIVE with
+    `disable`, `remove` and `update` flag files, plus a copy under STAGED until the
+    next boot moves it into place. Returns entries shaped like `ksud module list`."""
+    output = deploy.root_shell(device, "sh", "-c", f"""
+        for d in {ACTIVE}/* {STAGED}/*; do
+            [ -f "$d/module.prop" ] || continue
+            echo "@ $d"
+            for f in disable remove update; do if [ -e "$d/$f" ]; then echo "+ $f"; fi; done
+            grep '^description=' "$d/module.prop" | head -n 1
+        done
+    """)
+    result = {}
+    entry, staged = None, False
+    for line in output.splitlines():
+        if line.startswith("@ "):
+            parent, _, module_id = line[2:].rpartition("/")
+            if not MODULE_ID.fullmatch(module_id):
+                raise RuntimeError(f"Invalid module ID from Magisk: {module_id!r}")
+            entry = result.setdefault(module_id, {"id": module_id, "enabled": True, "remove": False, "update": False})
+            staged = parent == STAGED
+            if staged:
+                entry["update"] = True
+        elif entry is None:
+            continue
+        elif line.startswith("+ "):
+            # Flags on the staged copy mean nothing; Magisk carries `disable` over at boot.
+            if not staged:
+                name = line[2:]
+                entry["enabled" if name == "disable" else name] = name != "disable"
+        elif line.startswith("description="):
+            entry.setdefault("description", line.removeprefix("description="))
+    return result
+
+
 def receipt(device, module_id):
     path = f"{RECEIPTS}/{module_id}.sha256"
+    legacy = ""
+    if BACKEND == "magisk":
+        # Adopt the former tool's receipt instead of reinstalling what it installed.
+        legacy = "".join(
+            f"elif [ -f {base}/{module_id}/{LEGACY_RECEIPT} ]; then cat {base}/{module_id}/{LEGACY_RECEIPT}; "
+            for base in (STAGED, ACTIVE)
+        )
     output = deploy.root_shell(device, "sh", "-c", f"""
-        if [ -f /data/adb/modules_update/{module_id}/module.prop ] || [ -f /data/adb/modules/{module_id}/module.prop ]; then
-            if [ -f {path} ]; then cat {path}; fi
+        if [ -f {STAGED}/{module_id}/module.prop ] || [ -f {ACTIVE}/{module_id}/module.prop ]; then
+            if [ -f {path} ]; then cat {path}; {legacy}fi
         fi
     """)
     return output.splitlines()[0] if output else None
+
+
+def install_module(device, remote):
+    if BACKEND == "magisk":
+        return deploy.root_shell(device, "magisk", "--install-module", remote)
+    return ksu(device, "module", "install", remote)
+
+
+def uninstall_module(device, module_id):
+    if BACKEND == "magisk":
+        # What the Magisk app does: the module is removed at the next boot.
+        deploy.root_shell(device, "touch", f"{ACTIVE}/{module_id}/remove")
+    else:
+        ksu(device, "module", "uninstall", module_id)
+
+
+def set_module_enabled(device, module_id, enabled):
+    if BACKEND == "magisk":
+        marker = f"{ACTIVE}/{module_id}/disable"
+        if enabled:
+            deploy.root_shell(device, "rm", "-f", marker)
+        else:
+            deploy.root_shell(device, "touch", marker)
+    else:
+        ksu(device, "module", "enable" if enabled else "disable", module_id)
 
 
 def locate(device, module_id):
@@ -70,7 +148,7 @@ def install(device, module_id, archive, digest):
         device.adb("push", str(archive), remote)
         if device.shell("sha256sum", remote).split()[0] != digest:
             raise RuntimeError(f"{module_id}: transferred module checksum mismatch")
-        print(ksu(device, "module", "install", remote), flush=True)
+        print(install_module(device, remote), flush=True)
         if receipt(device, module_id) != digest:
             target = locate(device, module_id)
             if not target:
@@ -161,7 +239,7 @@ def reconcile(device, declared, apply):
             print(f"{module_id}: {'uninstall' if present else 'absent'}")
             pending |= present
             if apply and present:
-                ksu(device, "module", "uninstall", module_id)
+                uninstall_module(device, module_id)
                 if not flag(modules(device).get(module_id, {"remove": True}).get("remove")):
                     raise RuntimeError(f"{module_id}: uninstall was not staged")
                 print(f"{module_id}: uninstall staged, reboot required")
@@ -189,15 +267,12 @@ def reconcile(device, declared, apply):
             continue
         if needs_install or (missing and archive is not None):
             install(device, module_id, archive, digest)
-        if enabled:
-            ksu(device, "module", "enable", module_id)
-        else:
-            ksu(device, "module", "disable", module_id)
+        set_module_enabled(device, module_id, enabled)
         updated = modules(device).get(module_id, {})
         updated_enabled = flag(updated.get("enabled"), not flag(updated.get("disable")))
         if archive is not None and (receipt(device, module_id) != digest or updated_enabled != enabled):
             raise RuntimeError(f"{module_id}: post-apply state does not match the declaration")
-        print(f"{module_id}: verified, reboot if KernelSU staged the module")
+        print(f"{module_id}: verified, reboot if {MANAGER[BACKEND]} staged the module")
     return 3 if pending and not apply else 0
 
 
@@ -754,6 +829,7 @@ def read_manifest(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=tuple(MANAGER), default="kernelsu", help="root manager that owns the modules")
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--serial", required=True)
     parser.add_argument("--adb", default="adb")
@@ -771,6 +847,10 @@ def main():
     parser.add_argument("--uninstall", type=Path, help="JSON list of preinstalled user apps to pm uninstall")
     parser.add_argument("command", choices=("plan", "apply"), nargs="?", default="plan")
     args = parser.parse_args()
+    if args.backend == "magisk" and (args.root or args.hiding):
+        parser.error("--root and --hiding are KernelSU-only")
+    global BACKEND
+    BACKEND = args.backend
     if args.only and args.tailscale_only:
         parser.error("choose only one module filter")
     if not args.identity or any("=" not in item for item in args.identity):
@@ -797,9 +877,13 @@ def main():
             raise RuntimeError(f"identity mismatch for {key}: expected {expected!r}, got {actual!r}")
     deploy.require_root(device)
     try:
-        ksu(device, "debug", "version")
+        if BACKEND == "magisk":
+            deploy.root_shell(device, "magisk", "-V")
+        else:
+            ksu(device, "debug", "version")
     except subprocess.CalledProcessError as error:
-        raise RuntimeError("KernelSU/ReSukiSU ksud is not available to this rooted shell") from error
+        tool = "magisk" if BACKEND == "magisk" else "KernelSU/ReSukiSU ksud"
+        raise RuntimeError(f"{tool} is not available to this rooted shell") from error
     status = reconcile(device, declared, args.command == "apply")
     if manage_tailscale:
         status = max(status, reconcile_tailscale(device, tailscale, args.command == "apply"))

@@ -1,6 +1,6 @@
 <h1 align='center'>nix-android-extensions</h1>
 <div align='center'>
-  <p>Typed Nix modules and Python reconcilers for what <a href="https://github.com/devindudeman/nix-android">nix-android</a>'s adb-shell primitives can't reach: shared-storage payloads, app preferences, root tooling and KernelSU.</p>
+  <p>Typed Nix modules and Python reconcilers for what <a href="https://github.com/devindudeman/nix-android">nix-android</a>'s adb-shell primitives can't reach: shared-storage payloads, app preferences, root tooling, KernelSU and Magisk.</p>
   <a href='https://github.com/DivitMittal/nix-android-extensions/blob/main/LICENSE'>
     <img src='https://img.shields.io/static/v1.svg?style=for-the-badge&label=License&message=HONCL-1.0&logo=unlicense'/>
   </a>
@@ -19,7 +19,7 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-Exported as `androidModules.{default,all,enforcedoze,extensions,kernelsu,keyboard,koreader,managed-config,rexpocket,sounds,syncthing,thunderbird,titanium,vector}`.
+Exported as `androidModules.{default,all,enforcedoze,extensions,kernelsu,keyboard,koreader,magisk,managed-config,rexpocket,sounds,syncthing,thunderbird,titanium,vector}`.
 These are ordinary Nix modules imported into `nix-android.lib.mkDevice`, not
 flake-parts modules. `default` imports all of them. Selective imports must also
 include `androidModules.extensions`. The full option reference is
@@ -122,6 +122,20 @@ extensions.kernelsu = {
 ```
 
 `<prefix>-ksu --only MODULE_ID apply` reconciles a single declared module.
+
+`extensions.magisk` is the same reconciler for a Magisk device, built as
+`<prefix>-magisk` (`ksu.py --backend magisk`). It takes the same options minus
+the KernelSU-only `rootGrants` and `hiding`. Modules install with
+`magisk --install-module`, and enable, disable and uninstall through Magisk's
+`disable`/`remove` flag files; reboot to activate. A device enables one of the
+two.
+
+```nix
+extensions.magisk = {
+  enable = true;
+  modules.my_module.archive = ./my-module.zip;
+};
+```
 
 Each tool is named `<prefix>-<tool>`, where `extensions.prefix` defaults to the
 lowercased device name. On a device named M1, `m1-koreader-deploy` supplies the
