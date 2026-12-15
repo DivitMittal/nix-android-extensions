@@ -1524,6 +1524,600 @@ config.extensions.identity
 
 
 
+## extensions\.morphe\.enable
+
+
+
+Whether to enable Morphe-patched apps mounted over their stock installs (needs KernelSU or Magisk)\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps
+
+
+
+Apps to patch, keyed by Android package name\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.enable
+
+
+
+Patch and mount this app\. ` false ` unmounts it and leaves the stock install\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.package
+
+
+
+Android package name (the attribute name)\.
+
+
+
+*Type:*
+string *(read only)*
+
+
+
+*Default:*
+
+```nix
+"‹name›"
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.bundles
+
+
+
+Names from ` extensions.morphe.bundles ` to patch with\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+attrNames config.extensions.morphe.bundles
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.exclude
+
+
+
+Patch names to disable (` -d `)\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.exclusive
+
+
+
+Apply only ` include ` patches (` --exclusive `)\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.force
+
+
+
+Patch even if the bundles don’t list ` version ` as supported (` -f `)\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.include
+
+
+
+Patch names to enable on top of each bundle’s defaults (` -e `)\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.options
+
+
+
+Patch options by patch name, then option key (` -O key=value ` after ` -e `)\.
+
+
+
+*Type:*
+attribute set of attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  "Hide navigation buttons" = {
+    hideCalendar = true;
+  };
+}
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.stock
+
+
+
+Stock APK, or an APKM/XAPK split bundle, for the phone’s ABI\.
+
+
+
+*Type:*
+submodule
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.stock\.hash
+
+
+
+SRI hash of the file at ` url `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.stock\.path
+
+
+
+Local file instead of ` url ` (e\.g\. ` requireFile ` for stores without stable URLs)\.
+
+
+
+*Type:*
+null or absolute path
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.stock\.url
+
+
+
+Download URL, fetched with ` hash `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.stockFormat
+
+
+
+Container of ` stock `; the patcher detects splits by extension\.
+
+
+
+*Type:*
+one of “apk”, “apkm”, “xapk”
+
+
+
+*Default:*
+
+```nix
+"apkm"
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.version
+
+
+
+versionName of ` stock `; the phone is moved to this exact version\.
+
+
+
+*Type:*
+string
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.builds
+
+
+
+The patched builds (` base.apk `, ` result.json `, the stock input), for inspection\.
+
+
+
+*Type:*
+attribute set of package *(read only)*
+
+
+
+*Default:*
+
+```nix
+patched app per enabled package
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.bundles
+
+
+
+Patch bundles (\.mpp) by name\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  hxreborn = {
+    url = "https://github.com/hxreborn/morphe-patches/releases/download/v1.104.0/patches-1.104.0.mpp";
+    hash = "sha256-...";
+  };
+}
+
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.bundles\.\<name>\.hash
+
+
+
+SRI hash of the file at ` url `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.bundles\.\<name>\.path
+
+
+
+Local file instead of ` url ` (e\.g\. ` requireFile ` for stores without stable URLs)\.
+
+
+
+*Type:*
+null or absolute path
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.bundles\.\<name>\.url
+
+
+
+Download URL, fetched with ` hash `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.cli
+
+
+
+morphe-desktop ` -all.jar `, whose CLI does the patching\.
+
+
+
+*Type:*
+absolute path
+
+
+
+*Default:*
+
+```nix
+morphe-desktop 2.7.0 jar
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.identity
+
+
+
+getprop values the connected device must report before anything is changed\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.jdk
+
+
+
+Java runtime for the patcher\.
+
+
+
+*Type:*
+package
+
+
+
+*Default:*
+
+```nix
+pkgs.jdk21_headless
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
 ## extensions\.prefix
 
 
@@ -1935,8 +2529,6 @@ floating point number
 
 
 ## extensions\.sounds\.notification\.fadeOut
-
-
 
 Fade-out length at the end of a trimmed clip\.
 
@@ -2470,6 +3062,8 @@ config.device.name
 
 
 ## extensions\.syncthing\.settings
+
+
 
 App SharedPreferences (keys from the app’s Constants\.java)\.
 
