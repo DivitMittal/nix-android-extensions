@@ -165,7 +165,11 @@ class KsuTests(unittest.TestCase):
                 ksu.read_hma(path)
 
     def test_vector_scope_drift(self):
-        device = FakeDevice([])
+        class Device(FakeDevice):
+            def shell(self, *args):
+                return "package:t.a\n"
+
+        device = Device([])
         replies = {
             ("modules", "ls"): [{"PACKAGE": "m.a", "STATUS": "enabled"}, {"PACKAGE": "m.b", "STATUS": "enabled"}],
             ("scope", "ls", "m.a"): [{"APP_PACKAGE": "t.a", "USER_ID": 0}],
@@ -179,6 +183,19 @@ class KsuTests(unittest.TestCase):
         replies[("modules", "ls")][1]["STATUS"] = "disabled"
         with patch("ksu.vector", side_effect=lambda _d, *a: replies[a]), redirect_stdout(io.StringIO()):
             self.assertEqual(ksu.reconcile_vector(device, {"m.a": ["t.a"], "m.b": []}, False), 0)
+
+    def test_vector_framework_alias_and_absent_targets(self):
+        class Device(FakeDevice):
+            def shell(self, *args):
+                return "package:t.a\npackage:t.b\n"
+
+        replies = {
+            ("modules", "ls"): [{"PACKAGE": "m.a", "STATUS": "enabled"}],
+            ("scope", "ls", "m.a"): [{"APP_PACKAGE": "system", "USER_ID": 0}, {"APP_PACKAGE": "t.a", "USER_ID": 0}],
+        }
+        with patch("ksu.vector", side_effect=lambda _d, *a: replies[a]), redirect_stdout(io.StringIO()):
+            self.assertEqual(ksu.reconcile_vector(Device([]), {"m.a": ["android", "t.a", "t.missing"]}, False), 0)
+            self.assertEqual(ksu.reconcile_vector(Device([]), {"m.a": ["android", "t.a", "t.b"]}, False), 3)
 
     def test_uninstall_only_targets_present_packages(self):
         class Device(FakeDevice):

@@ -517,23 +517,32 @@ def vector(device, *args):
 
 def reconcile_vector(device, scopes, apply):
     installed = {m["PACKAGE"]: m["STATUS"] == "enabled" for m in vector(device, "modules", "ls")}
+    # Scope targets that are not installed for user 0 are skipped, so one declaration can
+    # list packages that only some ROM builds ship. "android" (the framework) always exists.
+    present = {line.strip().removeprefix("package:") for line in device.shell("pm", "list", "packages", "--user", "0").splitlines()}
+    present.add("android")
     pending = False
     for module in sorted(set(installed) | set(scopes)):
         if module not in installed:
             print(f"vector {module}: not installed (install the APK first)")
             pending = True
             continue
-        want = {f"{p}/0" for p in scopes.get(module, [])}
-        have = {f"{s['APP_PACKAGE']}/{s['USER_ID']}" for s in vector(device, "scope", "ls", module)}
-        enable = bool(want)
+        want = {f"{p}/0" for p in scopes.get(module, []) if p in present}
+        # Vector stores the framework as "system" when picked in its UI (libxposed scope.list)
+        # and as "android" when set through the CLI. Both mean the same target.
+        raw = {f"{s['APP_PACKAGE']}/{s['USER_ID']}" for s in vector(device, "scope", "ls", module)}
+        # Vector keeps scope entries for apps that were uninstalled. Those are ignored too.
+        have = {"android" + s.removeprefix("system") if s.startswith("system/") else s for s in raw}
+        have = {s for s in have if s.split("/")[0] in present}
+        enable = bool(scopes.get(module)) if module in scopes else False
         if module in scopes and have != want:
             pending = True
-            print(f"vector {module}: scope {sorted(have)} -> {sorted(want)}")
+            print(f"vector {module}: scope {sorted(raw)} -> {sorted(want)}")
             if apply:
                 if want:
                     vector(device, "scope", "set", module, *sorted(want))
                 else:
-                    vector(device, "scope", "rm", module, *sorted(have))
+                    vector(device, "scope", "rm", module, *sorted(raw))
         if installed[module] != enable:
             pending = True
             print(f"vector {module}: {'enable' if enable else 'disable'}")
