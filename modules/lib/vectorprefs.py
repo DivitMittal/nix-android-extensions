@@ -222,19 +222,26 @@ def vector_read(db_path, package, group):
     return {key: read_boolean(blob) for key, blob in rows}
 
 
+def sql_text(value):
+    """A SQLite string literal. Keys such as NexFusion's `bundle/Patch name` can hold quotes."""
+    if "\0" in value:
+        raise ValueError("NUL in a remote preference name")
+    return "'" + value.replace("'", "''") + "'"
+
+
 def vector_write(device, package, group, values):
     """Update only the declared rows, on the phone, so a pull-and-replace cannot
     overwrite a change the daemon made after the copy was taken."""
     statements = [
         "PRAGMA foreign_keys = ON;",
         "INSERT OR IGNORE INTO modules (module_pkg_name, apk_path, enabled) "
-        f"VALUES ('{package}', '', 1);",
+        f"VALUES ({sql_text(package)}, '', 1);",
     ]
     for key, value in values.items():
         blob = "X'" + java_boolean(value).hex() + "'"
         statements.append(
             'INSERT INTO configs (module_pkg_name, user_id, "group", "key", data) '
-            f"VALUES ('{package}', 0, '{group}', '{key}', {blob}) "
+            f"VALUES ({sql_text(package)}, 0, {sql_text(group)}, {sql_text(key)}, {blob}) "
             'ON CONFLICT (module_pkg_name, user_id, "group", "key") DO UPDATE SET data = excluded.data;'
         )
     script = "BEGIN;\n" + "\n".join(statements) + "\nCOMMIT;"

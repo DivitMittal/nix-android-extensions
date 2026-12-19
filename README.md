@@ -19,7 +19,7 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-Exported as `androidModules.{default,all,enforcedoze,extensions,kernelsu,keyboard,koreader,magisk,managed-config,rexpocket,sounds,syncthing,thunderbird,titanium,vector}`.
+Exported as `androidModules.{default,all,enforcedoze,extensions,kernelsu,keyboard,koreader,magisk,managed-config,morphe,nexfusion,rexpocket,sounds,syncthing,thunderbird,titanium,vector}`.
 These are ordinary Nix modules imported into `nix-android.lib.mkDevice`, not
 flake-parts modules. `default` imports all of them. Selective imports must also
 include `androidModules.extensions`. The full option reference is
