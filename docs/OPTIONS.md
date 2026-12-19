@@ -4,8 +4,6 @@ Generated from the module declarations by `update-docs`; do not edit by hand.
 
 ## extensions\.packages
 
-
-
 Controller-side tools for this device, exported as flake packages\.
 
 
@@ -1528,7 +1526,7 @@ config.extensions.identity
 
 
 
-Whether to enable Morphe-patched apps mounted over their stock installs (needs KernelSU or Magisk)\.
+Whether to enable Morphe-patched apps, mounted over stock with root or installed re-signed without it\.
 
 
 
@@ -1777,6 +1775,30 @@ attribute set of attribute set of anything
     hideCalendar = true;
   };
 }
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.apps\.\<name>\.replaceStock
+
+
+
+Install mode: uninstall an installed build with another signer (its data is lost) before installing the patched one\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
 ```
 
 *Declared by:*
@@ -2111,6 +2133,128 @@ package
 
 ```nix
 pkgs.jdk21_headless
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.mode
+
+
+
+` mount `: bind-mount the patched base\.apk over the stock install (needs
+KernelSU or Magisk; keeps Google’s signature)\. ` install `: sign the
+patched app with ` signing ` and install it (no root)\.
+
+
+
+*Type:*
+one of “mount”, “install”
+
+
+
+*Default:*
+
+```nix
+"mount"
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.signing
+
+
+
+Signing key for ` mode = "install" `\.
+
+
+
+*Type:*
+null or (submodule)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.signing\.alias
+
+
+
+Key alias, when the keystore holds more than one key\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.signing\.keystore
+
+
+
+Keystore path on the controller, read at plan/apply time\. Keep it out of the Nix store\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"/run/agenix/morphe-keystore"
+```
+
+*Declared by:*
+ - [modules/morphe\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/morphe.nix)
+
+
+
+## extensions\.morphe\.signing\.passwordFile
+
+
+
+File holding the keystore password (apksigner ` --ks-pass file: `)\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"/run/agenix/morphe-keystore-pass"
 ```
 
 *Declared by:*
@@ -2559,6 +2703,8 @@ string
 
 
 ## extensions\.rexpocket\.hosts\.\<name>\.plaintext
+
+
 
 Plain HTTP/WebSocket (a Rex ` --extra-listen ` port) instead of TLS\.
 

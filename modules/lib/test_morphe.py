@@ -105,5 +105,97 @@ class ReconcileTests(unittest.TestCase):
         self.assertTrue(self.run_plan("2.0", self.digest, self.digest, keeps=False))
 
 
+class InstallModeTests(unittest.TestCase):
+    signing = {"keystore": "/run/agenix/morphe.jks", "passwordFile": "/run/agenix/morphe-pass"}
+
+    def write(self, data):
+        path = Path(tempfile.mkdtemp()) / "m.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def test_mount_is_the_default_mode(self):
+        mode, signing, _ = morphe.load_manifest(self.write({"apps": {}}))
+        self.assertEqual((mode, signing), ("mount", None))
+
+    def test_install_needs_signing(self):
+        with self.assertRaisesRegex(ValueError, "signing"):
+            morphe.load_manifest(self.write({"apps": {}, "mode": "install"}))
+
+    def test_install_accepts_replace_stock(self):
+        app = {"version": "1", "stockFormat": "apk", "dir": "/x", "replaceStock": True}
+        mode, _, apps = morphe.load_manifest(self.write({"apps": {"com.example.app": app}, "mode": "install", "signing": self.signing}))
+        self.assertEqual(mode, "install")
+        self.assertTrue(apps["com.example.app"]["replaceStock"])
+
+    def test_apksigner_key_args(self):
+        self.assertEqual(
+            morphe.apksigner_key({**self.signing, "alias": "morphe"}),
+            ["--ks", "/run/agenix/morphe.jks", "--ks-pass", "file:/run/agenix/morphe-pass", "--ks-key-alias", "morphe"],
+        )
+
+    def test_unsigned_set_swaps_the_base(self):
+        for fmt, base in (("apkm", "base.apk"), ("xapk", "com.example.app.apk")):
+            directory = tempfile.mkdtemp()
+            (Path(directory) / "base.apk").write_bytes(b"patched")
+            with zipfile.ZipFile(Path(directory) / f"stock.{fmt}", "w") as archive:
+                archive.writestr(base, b"stock")
+                archive.writestr("split_config.arm64_v8a.apk", b"split")
+            out = tempfile.mkdtemp()
+            apks = morphe.unsigned_set("com.example.app", {"dir": directory, "stockFormat": fmt}, out)
+            self.assertIn(Path(directory) / "base.apk", apks)
+            self.assertIn(Path(out) / "split_config.arm64_v8a.apk", apks)
+            self.assertEqual(len(apks), 2)
+
+    def plan(self, version, theirs, mark, replace=False, apply=False):
+        directory = tempfile.mkdtemp()
+        (Path(directory) / "base.apk").write_bytes(b"patched")
+        app = {"version": "2.0", "stockFormat": "apk", "dir": directory, "replaceStock": replace}
+        device = mock.Mock()
+        with mock.patch.multiple(
+            morphe,
+            sign=mock.Mock(return_value=[Path(directory) / "base.apk"]),
+            cert_digest=mock.Mock(return_value="ours"),
+            installed=mock.Mock(return_value=version),
+            installed_cert=mock.Mock(return_value=theirs),
+            marker=mock.Mock(return_value=mark),
+        ):
+            want = morphe.sha256(Path(directory) / "base.apk")
+            return morphe.reconcile_install(device, "com.example.app", app, self.signing, apply), want, device
+
+    def test_install_match(self):
+        directory = tempfile.mkdtemp()
+        (Path(directory) / "base.apk").write_bytes(b"patched")
+        want = morphe.sha256(Path(directory) / "base.apk")
+        pending, _, _ = self.plan("2.0", "ours", want)
+        self.assertFalse(pending)
+
+    def test_stale_marker_reinstalls(self):
+        pending, _, device = self.plan("2.0", "ours", "old")
+        self.assertTrue(pending)
+        device.adb.assert_not_called()
+
+    def test_other_signer_without_replace_refuses_on_apply(self):
+        with self.assertRaisesRegex(RuntimeError, "replaceStock"):
+            self.plan("1.0", "google", None, apply=True)
+
+    def test_other_signer_with_replace_uninstalls_first(self):
+        directory = tempfile.mkdtemp()
+        (Path(directory) / "base.apk").write_bytes(b"patched")
+        app = {"version": "2.0", "stockFormat": "apk", "dir": directory, "replaceStock": True}
+        device = mock.Mock()
+        with mock.patch.multiple(
+            morphe,
+            sign=mock.Mock(return_value=[Path(directory) / "base.apk"]),
+            cert_digest=mock.Mock(return_value="ours"),
+            installed=mock.Mock(side_effect=["1.0", "2.0"]),
+            installed_cert=mock.Mock(return_value="google"),
+            marker=mock.Mock(return_value=None),
+        ):
+            self.assertTrue(morphe.reconcile_install(device, "com.example.app", app, self.signing, True))
+        calls = [c.args for c in device.adb.call_args_list]
+        self.assertEqual(calls[0], ("uninstall", "com.example.app"))
+        self.assertEqual(calls[1][0], "install-multiple")
+
+
 if __name__ == "__main__":
     unittest.main()

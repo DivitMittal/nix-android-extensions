@@ -1,5 +1,6 @@
-"""Plan or apply Morphe-patched apps: stock install + root bind mount of the patched base.apk.
+"""Plan or apply Morphe-patched apps, mounted over stock (root) or installed re-signed (no root).
 
+mode "mount":
 For each declared app the phone must have the exact stock version the patch was
 built from (the mounted base.apk has to match the installed splits). The
 patched APK lives in /data/adb/morphe/<package>.apk, is bind-mounted over the
@@ -7,6 +8,14 @@ installed base.apk in init's mount namespace, and a KernelSU profile keeps the
 mount visible to the app (kernel_umount would otherwise drop it). A service.d
 script repeats the mounts after every boot, since /data/app paths change on
 each reinstall and mounts don't survive reboots.
+
+mode "install", for phones without root: the patched base.apk and the stock
+splits are signed with a key from outside the Nix store (apksigner) and
+installed with `install-multiple`. The stock app carries another signature,
+so replacing it means uninstalling it first, which loses its data; that only
+happens for apps that set `replaceStock`. A marker in /data/local/tmp/morphe
+records which patched build is installed, since signatures need not be
+byte-for-byte reproducible.
 """
 
 import argparse
@@ -23,6 +32,9 @@ import zipfile
 import deploy  # ../keyboard/deploy.py
 
 STORE = "/data/adb/morphe"
+MARKERS = "/data/local/tmp/morphe"
+APP_FIELDS = {"version", "stockFormat", "dir"}
+OPTIONAL_APP_FIELDS = {"replaceStock"}
 SCRIPT = "/data/adb/service.d/morphe-mount.sh"
 PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
 APK_CONTEXT = "u:object_r:apk_data_file:s0"
@@ -60,17 +72,35 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def read_manifest(path):
+def load_manifest(path):
+    """Return (mode, signing, apps). Manifests without `mode` are mount mode."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
+    unknown = set(data) - {"apps", "mode", "signing"}
+    if unknown:
+        raise ValueError(f"unexpected manifest keys {sorted(unknown)}")
     apps = data.get("apps")
     if not isinstance(apps, dict):
         raise ValueError("manifest needs an `apps` object")
     for package, app in apps.items():
         if not PACKAGE.fullmatch(package):
             raise ValueError(f"invalid package name: {package!r}")
-        if set(app) != {"version", "stockFormat", "dir"}:
+        fields = set(app)
+        if not APP_FIELDS <= fields or fields - APP_FIELDS - OPTIONAL_APP_FIELDS:
             raise ValueError(f"{package}: unexpected manifest fields {sorted(app)}")
-    return apps
+    mode = data.get("mode", "mount")
+    if mode not in ("mount", "install"):
+        raise ValueError(f"unknown mode {mode!r}")
+    signing = data.get("signing")
+    if mode == "install":
+        if not isinstance(signing, dict) or not {"keystore", "passwordFile"} <= set(signing):
+            raise ValueError("install mode needs signing.keystore and signing.passwordFile")
+        if set(signing) - {"keystore", "passwordFile", "alias"}:
+            raise ValueError(f"unexpected signing keys {sorted(signing)}")
+    return mode, signing, apps
+
+
+def read_manifest(path):
+    return load_manifest(path)[2]
 
 
 def stock_apks(app, directory):
@@ -240,6 +270,97 @@ def stale(device, declared):
     return sorted(present - set(declared))
 
 
+def base_name(package, app):
+    """File name of the base APK inside the stock container."""
+    return {"apk": None, "apkm": "base.apk", "xapk": f"{package}.apk"}[app["stockFormat"]]
+
+
+def unsigned_set(package, app, directory):
+    """Stock splits with the base swapped for the patched build, ready to sign."""
+    patched = Path(app["dir"]) / "base.apk"
+    if app["stockFormat"] == "apk":
+        return [patched]
+    apks = stock_apks(app, directory)
+    base = base_name(package, app)
+    if base not in {apk.name for apk in apks}:
+        raise RuntimeError(f"{package}: no {base} in the stock {app['stockFormat']}")
+    return [patched if apk.name == base else apk for apk in apks]
+
+
+def apksigner_key(signing):
+    args = ["--ks", signing["keystore"], "--ks-pass", f"file:{signing['passwordFile']}"]
+    if signing.get("alias"):
+        args += ["--ks-key-alias", signing["alias"]]
+    return args
+
+
+def sign(apks, signing, directory):
+    out = Path(directory) / "signed"
+    out.mkdir()
+    signed = []
+    for index, apk in enumerate(apks):
+        target = out / f"{index:02d}-{apk.name}"
+        subprocess.run(
+            ["apksigner", "sign", *apksigner_key(signing), "--out", str(target), str(apk)],
+            check=True, capture_output=True, text=True,
+        )
+        signed.append(target)
+    return signed
+
+
+def cert_digest(apk):
+    out = subprocess.run(
+        ["apksigner", "verify", "--print-certs", str(apk)], check=True, capture_output=True, text=True
+    ).stdout
+    match = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]+)", out)
+    if not match:
+        raise RuntimeError(f"no signer certificate in {apk}")
+    return match.group(1)
+
+
+def installed_cert(device, package, directory):
+    base = base_path(device, package)
+    if base is None:
+        return None
+    local = Path(directory) / f"installed-{package}.apk"
+    device.adb("pull", base, str(local))
+    return cert_digest(local)
+
+
+def marker(device, package):
+    out = device.shell("sh", "-c", f"cat {MARKERS}/{package} 2>/dev/null || true")
+    return out.strip() or None
+
+
+def reconcile_install(device, package, app, signing, apply):
+    want = sha256(Path(app["dir"]) / "base.apk")
+    with tempfile.TemporaryDirectory(prefix="morphe-install-") as directory:
+        signed = sign(unsigned_set(package, app, directory), signing, directory)
+        ours = cert_digest(signed[0])
+        have = installed(device, package)
+        theirs = installed_cert(device, package, directory) if have else None
+        if have == app["version"] and theirs == ours and marker(device, package) == want:
+            print(f"{package}: patched {app['version']}: match")
+            return False
+        if theirs is not None and theirs != ours:
+            if not app.get("replaceStock"):
+                print(f"{package}: installed build has another signer; set replaceStock to uninstall it (its data is lost)")
+                if apply:
+                    raise RuntimeError(f"{package}: signer differs and replaceStock is off")
+                return True
+            print(f"{package}: uninstall {have} (other signer; data is lost)")
+            if apply:
+                device.adb("uninstall", package)
+        print(f"{package}: install patched {app['version']} (have {have or 'none'})")
+        if not apply:
+            return True
+        device.adb("install-multiple", "-r", "-d", *map(str, signed))
+    if installed(device, package) != app["version"]:
+        raise RuntimeError(f"{package}: version after install is not {app['version']}")
+    device.shell("sh", "-c", f"mkdir -p {MARKERS} && echo {want} > {MARKERS}/{package}")
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--serial", required=True)
@@ -247,7 +368,7 @@ def main():
     parser.add_argument("--identity", action="append", default=[], metavar="PROP=VALUE")
     parser.add_argument("command", choices=("plan", "apply"), nargs="?", default="plan")
     args = parser.parse_args()
-    apps = read_manifest(args.manifest)
+    mode, signing, apps = load_manifest(args.manifest)
     if not args.identity or any("=" not in item for item in args.identity):
         parser.error("pass the device identity as --identity PROP=VALUE")
 
@@ -256,9 +377,14 @@ def main():
         actual = device.shell("getprop", key)
         if actual != expected:
             raise SystemExit(f"{args.serial}: {key}={actual!r}, expected {expected!r}; refusing to touch this device")
-    deploy.require_root(device)
-
     apply = args.command == "apply"
+    if mode == "install":
+        pending = False
+        for package in sorted(apps):
+            pending |= reconcile_install(device, package, apps[package], signing, apply)
+        return 3 if pending and not apply else 0
+
+    deploy.require_root(device)
     ksu = has_ksud(device)
     pending = False
     for package in sorted(apps):

@@ -16,6 +16,13 @@
 # behave as stock; list these packages in zygisk-detach so Play never moves
 # them past the patched version. Removing an app unmounts it and leaves the
 # stock install in place.
+#
+# `mode = "install"` is for phones without root: the same patched base.apk
+# and the stock splits are signed on the controller with `signing` (a keystore
+# outside the Nix store, e.g. an agenix path) and installed over adb. The
+# stock app has another signer, so it is replaced (uninstalled, losing its
+# data) only for apps with `replaceStock = true`. Rooted Zygisk + Vector phones
+# can use extensions.nexfusion instead, which patches official apps at runtime.
 {
   config,
   lib,
@@ -111,6 +118,11 @@
         default = false;
         description = "Patch even if the bundles don't list `version` as supported (`-f`).";
       };
+      replaceStock = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Install mode: uninstall an installed build with another signer (its data is lost) before installing the patched one.";
+      };
       package = mkOption {
         type = types.str;
         default = name;
@@ -158,17 +170,60 @@
   enabledApps = lib.filterAttrs (_: a: a.enable) cfg.apps;
   builds = lib.mapAttrs patched enabledApps;
 
-  manifest = pkgs.writeText "${prefix}-morphe.json" (builtins.toJSON {
-    apps =
-      lib.mapAttrs (package: app: {
-        inherit (app) version stockFormat;
-        dir = "${builds.${package}}";
-      })
-      enabledApps;
-  });
+  manifest = pkgs.writeText "${prefix}-morphe.json" (builtins.toJSON ({
+      inherit (cfg) mode;
+      apps =
+        lib.mapAttrs (package: app:
+          {
+            inherit (app) version stockFormat;
+            dir = "${builds.${package}}";
+          }
+          // lib.optionalAttrs (cfg.mode == "install") {inherit (app) replaceStock;})
+        enabledApps;
+    }
+    // lib.optionalAttrs (cfg.mode == "install") {
+      signing =
+        if cfg.signing == null
+        then throw "extensions.morphe.mode = \"install\" needs extensions.morphe.signing"
+        else lib.filterAttrs (_: v: v != null) cfg.signing;
+    }));
 in {
   options.extensions.morphe = {
-    enable = mkEnableOption "Morphe-patched apps mounted over their stock installs (needs KernelSU or Magisk)";
+    enable = mkEnableOption "Morphe-patched apps, mounted over stock with root or installed re-signed without it";
+
+    mode = mkOption {
+      type = types.enum ["mount" "install"];
+      default = "mount";
+      description = ''
+        `mount`: bind-mount the patched base.apk over the stock install (needs
+        KernelSU or Magisk; keeps Google's signature). `install`: sign the
+        patched app with `signing` and install it (no root).
+      '';
+    };
+
+    signing = mkOption {
+      type = types.nullOr (types.submodule {
+        options = {
+          keystore = mkOption {
+            type = types.str;
+            example = "/run/agenix/morphe-keystore";
+            description = "Keystore path on the controller, read at plan/apply time. Keep it out of the Nix store.";
+          };
+          passwordFile = mkOption {
+            type = types.str;
+            example = "/run/agenix/morphe-keystore-pass";
+            description = "File holding the keystore password (apksigner `--ks-pass file:`).";
+          };
+          alias = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = "Key alias, when the keystore holds more than one key.";
+          };
+        };
+      });
+      default = null;
+      description = "Signing key for `mode = \"install\"`.";
+    };
 
     cli = mkOption {
       type = types.path;
@@ -226,7 +281,7 @@ in {
   config = mkIf cfg.enable {
     extensions.packages."${prefix}-morphe" = pkgs.writeShellApplication {
       name = "${prefix}-morphe";
-      runtimeInputs = [pkgs.android-tools pkgs.python3 pkgs.unzip];
+      runtimeInputs = [pkgs.android-tools pkgs.apksigner pkgs.python3 pkgs.unzip];
       text = ''
         export PYTHONPATH=${keyboardShared}:${shared}
         exec python3 -B ${shared}/morphe.py --manifest ${manifest} \

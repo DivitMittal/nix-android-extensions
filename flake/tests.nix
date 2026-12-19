@@ -55,6 +55,22 @@
       (device {
         extensions.kernelsu.vectorScopes."io.github.a092devs.nexfusion" = ["com.example.other"];
       }).config.extensions;
+    # Morphe install mode evaluates with a signing key and refuses to without one.
+    morpheInstall = signing:
+      (device {
+        extensions.morphe = {
+          enable = true;
+          mode = "install";
+          inherit signing;
+          apps."com.example.app" = {
+            version = "1";
+            stock.url = "https://example.invalid/stock.apk";
+            stock.hash = lib.fakeHash;
+            stockFormat = "apk";
+            replaceStock = true;
+          };
+        };
+      }).config.extensions;
     nexfusionInScope =
       (device {
         extensions.kernelsu.vectorScopes."io.github.a092devs.nexfusion" = ["com.bereal.ft"];
@@ -94,6 +110,13 @@
         assert !(builtins.tryEval nexfusionOutOfScope.packages.example-nexfusion.drvPath).success;
         assert (builtins.tryEval nexfusionInScope.packages.example-nexfusion.drvPath).success;
           pkgs.runCommand "nix-android-extensions-nexfusion-guards" {} "touch $out";
+      morphe-install-mode =
+        assert (builtins.tryEval (morpheInstall {
+          keystore = "/run/agenix/morphe-keystore";
+          passwordFile = "/run/agenix/morphe-keystore-pass";
+        }).packages.example-morphe.drvPath).success;
+        assert !(builtins.tryEval (morpheInstall null).packages.example-morphe.drvPath).success;
+          pkgs.runCommand "nix-android-extensions-morphe-install-mode" {} "touch $out";
     };
   };
 }
