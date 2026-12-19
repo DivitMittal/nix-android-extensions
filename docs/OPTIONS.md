@@ -2118,6 +2118,302 @@ pkgs.jdk21_headless
 
 
 
+## extensions\.nexfusion\.enable
+
+
+
+Whether to enable declarative NexFusion patch sources and switches (needs root and Vector)\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.package
+
+
+
+Package name of the NexFusion manager, which is also its Vector module\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"io.github.a092devs.nexfusion"
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.patches
+
+
+
+Patch switches: bundle id, then target app package, then patch name\. Only
+declared switches are written; the rest keep the bundle’s ` use ` default
+or what was set in the app\.
+
+
+
+*Type:*
+attribute set of attribute set of attribute set of boolean
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  "io.github.a092devs.nexfusion.bundle.m1" = {
+    "com.bereal.ft" = {
+      "Hide ads" = true;
+    };
+  };
+}
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.sources
+
+
+
+Patch sources by id\. Sources added in the app and not declared here are kept\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.sources\.\<name>\.enabled
+
+
+
+Use this source for discovery and updates\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.sources\.\<name>\.name
+
+
+
+Name shown in NexFusion’s Patches tab\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+<id>
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.sources\.\<name>\.prerelease
+
+
+
+Also consider GitHub pre-releases\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.sources\.\<name>\.url
+
+
+
+` owner/repo ` (bundles from its latest release’s ` .nxb ` assets) or an https bundle JSON URL\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"DivitMittal/morphe-nexfusion"
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.sources\.\<name>\.version
+
+
+
+Release that must be installed from this source\. ` apply ` fails until it is\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"1.0.2"
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
+## extensions\.nexfusion\.targets
+
+
+
+Apps the declared switches cover; each must be in NexFusion’s Vector scope\.
+
+
+
+*Type:*
+list of string *(read only)*
+
+
+
+*Default:*
+
+```nix
+app packages named in patches
+```
+
+*Declared by:*
+ - [modules/nexfusion\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/nexfusion.nix)
+
+
+
 ## extensions\.prefix
 
 
@@ -2263,8 +2559,6 @@ string
 
 
 ## extensions\.rexpocket\.hosts\.\<name>\.plaintext
-
-
 
 Plain HTTP/WebSocket (a Rex ` --extra-listen ` port) instead of TLS\.
 
@@ -2529,6 +2823,8 @@ floating point number
 
 
 ## extensions\.sounds\.notification\.fadeOut
+
+
 
 Fade-out length at the end of a trimmed clip\.
 

@@ -39,6 +39,26 @@
       }).config.extensions;
     # Both root managers on one device must not evaluate.
     both = (device {extensions.magisk.enable = true;}).config.extensions;
+    # NexFusion must refuse an app Morphe also mounts, and one outside its Vector scope.
+    nexfusionAndMorphe =
+      (device {
+        extensions.morphe = {
+          enable = true;
+          apps."com.bereal.ft" = {
+            version = "0";
+            stock.url = "https://example.invalid/stock.apkm";
+            stock.hash = lib.fakeHash;
+          };
+        };
+      }).config.extensions;
+    nexfusionOutOfScope =
+      (device {
+        extensions.kernelsu.vectorScopes."io.github.a092devs.nexfusion" = ["com.example.other"];
+      }).config.extensions;
+    nexfusionInScope =
+      (device {
+        extensions.kernelsu.vectorScopes."io.github.a092devs.nexfusion" = ["com.bereal.ft"];
+      }).config.extensions;
     src = ../modules;
   in {
     checks = {
@@ -69,6 +89,11 @@
       );
       root-manager-exclusive = assert !(builtins.tryEval both.packages.example-magisk.drvPath).success;
         pkgs.runCommand "nix-android-extensions-root-manager-exclusive" {} "touch $out";
+      nexfusion-guards =
+        assert !(builtins.tryEval nexfusionAndMorphe.packages.example-nexfusion.drvPath).success;
+        assert !(builtins.tryEval nexfusionOutOfScope.packages.example-nexfusion.drvPath).success;
+        assert (builtins.tryEval nexfusionInScope.packages.example-nexfusion.drvPath).success;
+          pkgs.runCommand "nix-android-extensions-nexfusion-guards" {} "touch $out";
     };
   };
 }

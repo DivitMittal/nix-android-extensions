@@ -28,6 +28,15 @@
       URLBlocklist = ["example.com"];
     };
 
+    nexfusion = {
+      enable = true;
+      sources.morphe-nexfusion = {
+        url = "DivitMittal/morphe-nexfusion";
+        version = "1.0.2";
+      };
+      patches."io.github.a092devs.nexfusion.bundle.m1"."com.bereal.ft"."Hide ads" = true;
+    };
+
     rexpocket = {
       enable = true;
       hosts.workstation = {
