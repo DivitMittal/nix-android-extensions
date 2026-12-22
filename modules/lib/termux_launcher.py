@@ -1,0 +1,379 @@
+"""Declarative Termux Launcher settings over root ADB.
+
+Termux Launcher stores its UI settings across Android SharedPreferences XML
+files, and its only in-app restore path is the Import settings file picker.
+This reconciler merges a curated set of keys into those stores as root while
+the launcher is temporarily disabled so Android cannot respawn it mid-write.
+
+Supported value forms in each store:
+  - primitives: bool, int, float, str, list[str] (string set), None (remove)
+  - explicit typed value: {"type": "long"|"int"|"float"|"boolean"|"string"|"set", "value": ...}
+  - semantic JSON string: {"json": <object|list>}
+  - deep-merged JSON object: {"jsonMerge": <object>}
+
+An optional `pinnedItems` file is reconciled against `main.app_launcher_pinned_items_v2`
+using semantic JSON comparison and a readable folder/item diff on `plan`.
+"""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+import deploy
+import prefs
+
+PACKAGE_NAME = re.compile(r"[A-Za-z]\w*(?:\.[A-Za-z_]\w*)+")
+STORE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
+PINNED_KEY = "app_launcher_pinned_items_v2"
+
+# Stores `dump` reads; `main` aliases `<package>_preferences`.
+DUMP_STORES = ("main", "dock_layouts", "layouts", "termux_fonts", "termux_privileged_policy")
+
+# Keys that are runtime state, history, caches, secrets or one-shot migrations.
+VOLATILE = re.compile(
+    r"(_usage_stats|_stats_v1|_query_memory|_sort_state|_answered_other|back_stack_state"
+    r"|return_state|current_session|last_notification_id|last_pending_intent|_shown$"
+    r"|keyboard_turned_off|managed_wallpaper_|extra_keys_default_offered|x11_defaults_applied"
+    r"|^wallpaper_enabled_|^first_run_|^first_boot_tour_|_number_since_boot$|_prompted$"
+    r"|_migrat|\.migrated$|_done$|_adopted|_version$|^setup_|_tips_done|_healed$|_nudge$|_seen$"
+    r"|_reset_card|_pinned_once$|_dropped_|_snapshot$|_token$|^tai_gpu_probe|_cleaned_|_retired_"
+    r"|wall_last_page|_written$|keyboard_open|_forgotten$|^glass_reset|_sentinel|^terl_upgrade"
+    r"|weather_location|_applied_at$|keyboard_float_|in_app_keyboard_floating_)"
+)
+
+EXPLICIT_TYPES = {"boolean", "int", "long", "float", "string", "set"}
+
+
+def store_path(package, name):
+    filename = f"{package}_preferences" if name == "main" else name
+    return f"/data/user/0/{package}/shared_prefs/{filename}.xml"
+
+
+def deep_merge(base, patch):
+    """Recursively merge dict `patch` into dict `base` (non-mutating)."""
+    result = dict(base)
+    for key, value in patch.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = deep_merge(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+def compact_json(value):
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+def _node_summary(node):
+    if node is None:
+        return "(unset)"
+    if node.tag == "boolean":
+        return node.get("value") == "true"
+    if node.tag in ("int", "long"):
+        return int(node.get("value"))
+    if node.tag == "float":
+        return float(node.get("value"))
+    if node.tag == "string":
+        return node.text or ""
+    if node.tag == "set":
+        return sorted(prefs.strings_of(node))
+    return node.get("value")
+
+
+def _parse_json_node(node):
+    if node is None or node.tag != "string":
+        return None
+    try:
+        return json.loads(node.text or "")
+    except json.JSONDecodeError:
+        return None
+
+
+def describe_pinned_diff(current_obj, desired_obj):
+    """Human-readable summary of differences in `app_launcher_pinned_items_v2`."""
+    if not isinstance(current_obj, dict) or not isinstance(desired_obj, dict):
+        return [f"{PINNED_KEY}: (non-object or unset) -> (pinnedItems JSON)"]
+    lines = []
+    cur_items = current_obj.get("items", [])
+    des_items = desired_obj.get("items", [])
+    if cur_items != des_items:
+        lines.append(f"{PINNED_KEY}.items: {len(cur_items)} -> {len(des_items)} pinned items")
+    cur_folders = {f["id"]: f for f in current_obj.get("folders", []) if isinstance(f, dict) and "id" in f}
+    des_folders = {f["id"]: f for f in desired_obj.get("folders", []) if isinstance(f, dict) and "id" in f}
+    added_f = sorted(set(des_folders) - set(cur_folders))
+    removed_f = sorted(set(cur_folders) - set(des_folders))
+    if added_f:
+        lines.append(f"{PINNED_KEY}.folders: +{len(added_f)} folder(s)")
+    if removed_f:
+        lines.append(f"{PINNED_KEY}.folders: -{len(removed_f)} folder(s)")
+    for fid in sorted(set(cur_folders) & set(des_folders)):
+        cf, df = cur_folders[fid], des_folders[fid]
+        if cf == df:
+            continue
+        c_apps = {(a.get("packageName"), a.get("activityName")) for a in cf.get("apps", [])}
+        d_apps = {(a.get("packageName"), a.get("activityName")) for a in df.get("apps", [])}
+        added_a = sorted(p for p, _ in (d_apps - c_apps))
+        removed_a = sorted(p for p, _ in (c_apps - d_apps))
+        parts = []
+        if added_a:
+            parts.append("+" + ",".join(added_a))
+        if removed_a:
+            parts.append("-" + ",".join(removed_a))
+        if not parts:
+            parts.append("metadata/order changed")
+        lines.append(f"{PINNED_KEY}.folder[{fid[:8]}]: {' '.join(parts)}")
+    if not lines:
+        lines.append(f"{PINNED_KEY}: top-level metadata changed")
+    return lines
+
+
+def _resolve_value(key, raw, current_node):
+    """Turn a manifest value into a `prefs.merge`-compatible value and drift description."""
+    if isinstance(raw, dict):
+        keys = set(raw)
+        if keys == {"json"}:
+            desired_obj = raw["json"]
+            current_obj = _parse_json_node(current_node)
+            if current_obj == desired_obj:
+                return (current_node.text or "") if current_node is not None else compact_json(desired_obj), []
+            text = compact_json(desired_obj)
+            if key == PINNED_KEY:
+                return text, describe_pinned_diff(current_obj, desired_obj)
+            return text, [f"{key}: {current_obj!r} -> {desired_obj!r}"]
+        if keys == {"jsonMerge"}:
+            patch = raw["jsonMerge"]
+            current_obj = _parse_json_node(current_node)
+            base = current_obj if isinstance(current_obj, dict) else {}
+            merged_obj = deep_merge(base, patch)
+            if current_obj == merged_obj:
+                return (current_node.text or "") if current_node is not None else compact_json(merged_obj), []
+            return compact_json(merged_obj), [f"{key}: {current_obj!r} -> {merged_obj!r}"]
+        if keys == {"type", "value"}:
+            return raw, None
+        raise ValueError(f"unsupported dict value for {key}: {raw!r}")
+    if isinstance(raw, list):
+        return sorted(raw), None
+    return raw, None
+
+
+def plan_store(root, declared):
+    """Return (drift_lines, new_root) for one store."""
+    existing = {node.get("name"): node for node in root if node.get("name") is not None}
+    resolved = {}
+    custom_drift = {}
+    for key, raw in declared.items():
+        value, custom = _resolve_value(key, raw, existing.get(key))
+        resolved[key] = value
+        if custom is not None:
+            custom_drift[key] = custom
+
+    # Normalize existing string-set order when comparing so set order is never noisy.
+    normalized_root = ET.Element("map")
+    for node in root:
+        if node.tag == "set" and node.get("name") in resolved:
+            norm = ET.Element("set", {"name": node.get("name")})
+            for item in sorted(prefs.strings_of(node)):
+                child = ET.SubElement(norm, "string")
+                child.text = item
+            normalized_root.append(norm)
+        else:
+            normalized_root.append(node)
+
+    changed, merged = prefs.merge(normalized_root, resolved)
+    drift = []
+    for key in changed:
+        if key in custom_drift:
+            drift.extend(custom_drift[key])
+            continue
+        before = _node_summary(existing.get(key))
+        after_node = merged.find(f"./*[@name='{key}']")
+        after = "(removed)" if after_node is None else _node_summary(after_node)
+        drift.append(f"{key}: {before!r} -> {after!r}")
+    return drift, merged
+
+
+def check_manifest(manifest):
+    expected_keys = {"package", "activity", "stores", "pinnedItems"}
+    if set(manifest) != expected_keys:
+        raise ValueError(f"manifest keys differ: {sorted(manifest)}")
+    if not PACKAGE_NAME.fullmatch(manifest["package"]):
+        raise ValueError(f"bad package name {manifest['package']!r}")
+    if not manifest["activity"]:
+        raise ValueError("activity must be non-empty")
+    if not isinstance(manifest["stores"], dict):
+        raise ValueError("stores must be an object")
+    for store, entries in manifest["stores"].items():
+        if not STORE_NAME.fullmatch(store):
+            raise ValueError(f"bad store name {store!r}")
+        if not isinstance(entries, dict):
+            raise ValueError(f"store {store!r} must be an object")
+        for key, raw in entries.items():
+            if raw is None:
+                continue
+            if isinstance(raw, dict):
+                keys = set(raw)
+                if keys == {"type", "value"}:
+                    if raw["type"] not in EXPLICIT_TYPES:
+                        raise ValueError(f"unsupported type {raw['type']!r} for {store}.{key}")
+                    prefs.element(key, raw)
+                elif keys == {"json"}:
+                    compact_json(raw["json"])
+                elif keys == {"jsonMerge"}:
+                    if not isinstance(raw["jsonMerge"], dict):
+                        raise ValueError(f"jsonMerge for {store}.{key} must be an object")
+                    compact_json(raw["jsonMerge"])
+                else:
+                    raise ValueError(f"unsupported dict form for {store}.{key}: {sorted(keys)}")
+            else:
+                prefs.element(key, raw)
+    pinned = manifest["pinnedItems"]
+    if pinned is not None:
+        if not isinstance(pinned, dict):
+            raise ValueError("pinnedItems must be a JSON object or null")
+        if PINNED_KEY in manifest["stores"].get("main", {}):
+            raise ValueError(f"do not set both pinnedItems and stores.main.{PINNED_KEY}")
+
+
+def _effective_stores(manifest):
+    stores = {name: dict(entries) for name, entries in manifest["stores"].items()}
+    if manifest["pinnedItems"] is not None:
+        stores.setdefault("main", {})[PINNED_KEY] = {"json": manifest["pinnedItems"]}
+    return stores
+
+
+# ------------------------------------------------------------------ nix dump
+
+def _nix_str(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("${", "\\${") + '"'
+
+
+def _nix_key(key):
+    return key if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_'-]*", key) else _nix_str(key)
+
+
+def _nix_value(node):
+    tag = node.tag
+    if tag == "boolean":
+        return "true" if node.get("value") == "true" else "false"
+    if tag == "int":
+        return str(int(node.get("value")))
+    if tag == "long":
+        return f'{{ type = "long"; value = {int(node.get("value"))}; }}'
+    if tag == "float":
+        return repr(float(node.get("value")))
+    if tag == "set":
+        return "[" + " ".join(_nix_str(s) for s in sorted(prefs.strings_of(node))) + "]"
+    return _nix_str(node.text or "")
+
+
+def dump_stores(store_roots, include_pinned=False):
+    out = ["{"]
+    for name, root in store_roots.items():
+        nodes = {}
+        for node in root:
+            key = node.get("name")
+            if not key or VOLATILE.search(key):
+                continue
+            if not include_pinned and name == "main" and key == PINNED_KEY:
+                continue
+            nodes[key] = node
+        if not nodes:
+            continue
+        out.append(f"  {_nix_key(name)} = {{")
+        out.extend(f"    {_nix_key(k)} = {_nix_value(nodes[k])};" for k in sorted(nodes))
+        out.append("  };")
+    out.append("}")
+    return "\n".join(out)
+
+
+# ------------------------------------------------------------------ reconcile
+
+def reconcile(device, manifest, apply):
+    package = manifest["package"]
+    stores = _effective_stores(manifest)
+    changes = {}
+    for name, declared in stores.items():
+        path = store_path(package, name)
+        raw = prefs.read_raw(device, path)
+        root = ET.fromstring(raw) if raw.strip() else ET.Element("map")
+        drift, merged = plan_store(root, declared)
+        if drift:
+            changes[name] = (path, hashlib.sha256(raw).hexdigest(), merged, drift)
+
+    if not changes:
+        print("termux-launcher: matches")
+        return 0
+    for name, (_, _, _, drift) in changes.items():
+        print(f"[{name}]")
+        for line in drift:
+            print(f"  {line}")
+    if not apply:
+        return 3
+
+    uid = prefs.app_uid(device, package)
+    with prefs.home_app_stopped(device, package, manifest["activity"]):
+        for name, (path, sha, merged, _) in changes.items():
+            prefs.push(device, path, prefs.serialize(merged), uid, expected_sha256=sha)
+
+    for name, declared in stores.items():
+        root = prefs.read(device, store_path(package, name))
+        drift, _ = plan_store(root, declared)
+        if drift:
+            raise RuntimeError(f"termux-launcher [{name}]: still has drift after apply: {drift}")
+    print("termux-launcher: applied (open terminal sessions were closed)")
+    return 0
+
+
+def parse_identity(items):
+    identity = {}
+    for item in items:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            raise SystemExit(f"bad --identity {item!r}, expected prop=value")
+        identity[key] = value
+    return identity
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--identity", action="append", default=[], help="prop=value device must report")
+    parser.add_argument("--serial", help="ADB device serial")
+    parser.add_argument("--check-manifest", action="store_true", help="validate manifest without a device")
+    parser.add_argument("--include-pinned", action="store_true", help="include app_launcher_pinned_items_v2 in dump")
+    parser.add_argument("action", nargs="?", choices=["plan", "apply", "dump", "dump-pinned"])
+    args = parser.parse_args(argv)
+
+    manifest = json.loads(args.manifest.read_text())
+    check_manifest(manifest)
+    if args.check_manifest:
+        return 0
+    if not args.serial or not args.action:
+        parser.error("--serial and action (plan|apply|dump|dump-pinned) are required")
+
+    device = deploy.AdbDevice(args.serial)
+    prefs.verify_identity(device, parse_identity(args.identity))
+    prefs.require_package(device, manifest["package"])
+    deploy.require_root(device)
+
+    if args.action == "dump":
+        roots = {name: prefs.read(device, store_path(manifest["package"], name)) for name in DUMP_STORES}
+        print(dump_stores(roots, include_pinned=args.include_pinned))
+        return 0
+    if args.action == "dump-pinned":
+        root = prefs.read(device, store_path(manifest["package"], "main"))
+        node = root.find(f"./string[@name='{PINNED_KEY}']")
+        if node is None or not (node.text or "").strip():
+            raise SystemExit(f"{PINNED_KEY} is not set on device")
+        print(json.dumps(json.loads(node.text), indent=2, ensure_ascii=False))
+        return 0
+
+    return reconcile(device, manifest, apply=(args.action == "apply"))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

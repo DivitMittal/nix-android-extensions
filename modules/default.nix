@@ -3,7 +3,7 @@
 # nix-android's `lib.mkDevice`; `default` imports all of them. Selective
 # imports must also include `extensions`.
 let
-  all = {imports = [./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./magisk.nix ./managed-config.nix ./morphe.nix ./nexfusion.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./thunderbird.nix ./titanium.nix ./vector.nix];};
+  all = {imports = [./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./magisk.nix ./managed-config.nix ./morphe.nix ./nexfusion.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./termux-launcher.nix ./thunderbird.nix ./titanium.nix ./vector.nix];};
 in {
   inherit all;
   default = all;
@@ -19,6 +19,7 @@ in {
   rexpocket = import ./rexpocket.nix;
   sounds = import ./sounds.nix;
   syncthing = import ./syncthing.nix;
+  termux-launcher = import ./termux-launcher.nix;
   thunderbird = import ./thunderbird.nix;
   titanium = import ./titanium.nix;
   vector = import ./vector.nix;

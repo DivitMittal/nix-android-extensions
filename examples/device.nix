@@ -59,6 +59,17 @@
       passwordSecret = "/run/agenix/app-passwords";
     };
 
+    termux-launcher = {
+      enable = true;
+      stores = {
+        main.terminal_engine = "ghostty";
+        layouts.home.jsonMerge = {
+          dock_design = "glass_tray";
+          portrait."dress.status_bar" = false;
+        };
+      };
+    };
+
     titanium.extensions = ["nngceckbapebfimnlniiiahkandclblb"];
 
     vector.enable = true;
