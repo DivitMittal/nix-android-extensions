@@ -59,6 +59,5 @@ class MergeTests(unittest.TestCase):
         self.assertIn("cmd role add-role-holder --user 0 android.app.role.HOME com.example.home 0", cmds)
         self.assertIn("am start -n com.example.home/com.example.Home", cmds)
 
-
 if __name__ == "__main__":
     unittest.main()

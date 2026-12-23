@@ -105,18 +105,17 @@
       );
       root-manager-exclusive = assert !(builtins.tryEval both.packages.example-magisk.drvPath).success;
         pkgs.runCommand "nix-android-extensions-root-manager-exclusive" {} "touch $out";
-      nexfusion-guards =
-        assert !(builtins.tryEval nexfusionAndMorphe.packages.example-nexfusion.drvPath).success;
-        assert !(builtins.tryEval nexfusionOutOfScope.packages.example-nexfusion.drvPath).success;
-        assert (builtins.tryEval nexfusionInScope.packages.example-nexfusion.drvPath).success;
-          pkgs.runCommand "nix-android-extensions-nexfusion-guards" {} "touch $out";
-      morphe-install-mode =
-        assert (builtins.tryEval (morpheInstall {
+      nexfusion-guards = assert !(builtins.tryEval nexfusionAndMorphe.packages.example-nexfusion.drvPath).success;
+      assert !(builtins.tryEval nexfusionOutOfScope.packages.example-nexfusion.drvPath).success;
+      assert (builtins.tryEval nexfusionInScope.packages.example-nexfusion.drvPath).success;
+        pkgs.runCommand "nix-android-extensions-nexfusion-guards" {} "touch $out";
+      morphe-install-mode = assert (builtins.tryEval
+        (morpheInstall {
           keystore = "/run/agenix/morphe-keystore";
           passwordFile = "/run/agenix/morphe-keystore-pass";
         }).packages.example-morphe.drvPath).success;
-        assert !(builtins.tryEval (morpheInstall null).packages.example-morphe.drvPath).success;
-          pkgs.runCommand "nix-android-extensions-morphe-install-mode" {} "touch $out";
+      assert !(builtins.tryEval (morpheInstall null).packages.example-morphe.drvPath).success;
+        pkgs.runCommand "nix-android-extensions-morphe-install-mode" {} "touch $out";
     };
   };
 }

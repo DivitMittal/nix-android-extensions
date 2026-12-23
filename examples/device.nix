@@ -72,6 +72,67 @@
 
     titanium.extensions = ["nngceckbapebfimnlniiiahkandclblb"];
 
+    blackout = {
+      enable = true;
+      prefer = "root";
+      switches = {
+        lsp_on = true;
+        web_black = true;
+        pg_hue = true;
+      };
+      sliders = {
+        pg_r = 0.0;
+        pg_g = 0.0;
+        pg_b = 0.0;
+        pg_text = 235.0;
+      };
+      appLists = {
+        fd_apps = ["com.example.app"];
+        smart_apps = ["com.example.app"];
+      };
+    };
+
+    xgesture = {
+      enable = true;
+      settings = {
+        service_enabled = true;
+        privilege_mode = "root";
+        predictive_back_enabled = true;
+      };
+      triggers.left.default = {
+        topFraction = 0.3;
+        heightFraction = 0.38;
+        enabled = true;
+      };
+      gestures = [
+        {
+          side = "left";
+          trigger = "short_swipe_in";
+          action = "back";
+        }
+      ];
+      dock.dock_enabled = false;
+    };
+
+    cucuto = {
+      enable = true;
+      settings.routing_enabled = true;
+      repositories = [
+        {
+          url = "https://cucuto.mauri.app/repo/index.json";
+          name = "Cucuto demo packs";
+          isDefault = true;
+          enabled = true;
+        }
+      ];
+    };
+
     vector.enable = true;
+    vector.modules = {
+      xgesture.settings.service_enabled = true;
+      blackout.settings.lsp_on = true;
+      aanext.settings.no_lockouts = true;
+      cucuto.settings.routing_enabled = true;
+    };
   };
 }

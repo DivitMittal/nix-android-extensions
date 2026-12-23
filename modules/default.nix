@@ -3,10 +3,12 @@
 # nix-android's `lib.mkDevice`; `default` imports all of them. Selective
 # imports must also include `extensions`.
 let
-  all = {imports = [./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./magisk.nix ./managed-config.nix ./morphe.nix ./nexfusion.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./termux-launcher.nix ./thunderbird.nix ./titanium.nix ./vector.nix];};
+  all = {imports = [./blackout.nix ./cucuto.nix ./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./magisk.nix ./managed-config.nix ./morphe.nix ./nexfusion.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./termux-launcher.nix ./thunderbird.nix ./titanium.nix ./vector.nix ./xgesture.nix];};
 in {
   inherit all;
   default = all;
+  blackout = import ./blackout.nix;
+  cucuto = import ./cucuto.nix;
   enforcedoze = import ./enforcedoze.nix;
   extensions = import ./extensions.nix;
   kernelsu = import ./kernelsu.nix;
@@ -23,4 +25,5 @@ in {
   thunderbird = import ./thunderbird.nix;
   titanium = import ./titanium.nix;
   vector = import ./vector.nix;
+  xgesture = import ./xgesture.nix;
 }

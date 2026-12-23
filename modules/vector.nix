@@ -1,5 +1,5 @@
-# Vector (LSPosed) module switches, merged into each module's SharedPreferences
-# over adb + root by ./lib/vectorprefs.py.
+# Vector (LSPosed) module switches, merged into each module's store over adb +
+# root by ./lib/vectorprefs.py.
 #
 # `module` picks a store the reconciler knows (package and prefs file, pinned to
 # the installed build). Only the keys declared in `settings` are written. Keys
@@ -16,7 +16,8 @@
   shared = ./lib;
   keyboardShared = ./keyboard;
   # Package and prefs file per module. Allowed keys live in lib/vectorprefs.py,
-  # and the check below rejects a key that store does not list.
+  # and the check below rejects a key that store does not list. `datastore:NAME`
+  # is files/datastore/NAME.preferences_pb; `vector:GROUP` is Vector remote prefs.
   stores = {
     waenhancer = {
       package = "com.wmods.wppenhacer";
@@ -32,7 +33,24 @@
       package = "com.aoya.telegami";
       file = "vector:features";
     };
+    xgesture = {
+      package = "com.slideindex.app";
+      file = "datastore:slide_index_settings";
+    };
+    blackout = {
+      package = "com.umutk.blackout";
+      file = "blackout.xml";
+    };
+    aanext = {
+      package = "io.github.rushiranpise.aanext";
+      file = "settings.xml";
+    };
+    cucuto = {
+      package = "app.mauri.cucuto";
+      file = "datastore:settings";
+    };
   };
+  settingType = types.oneOf [types.bool types.int types.float types.str (types.listOf types.str)];
   manifestFor = name: declared:
     pkgs.writeText "${prefix}-vector-${name}.json" (builtins.toJSON {
       inherit (stores.${name}) package file;
@@ -46,12 +64,20 @@ in {
     modules = mkOption {
       type = types.attrsOf (types.submodule {
         options.settings = mkOption {
-          type = types.attrsOf types.bool;
+          type = types.attrsOf settingType;
           default = {};
+          example = {
+            service_enabled = true;
+            left_edge_enabled = true;
+          };
           description = "Switches merged over the store's defaults. Keys must exist in that store.";
         };
       });
       default = {};
+      example = {
+        xgesture.settings.service_enabled = true;
+        cucuto.settings.routing_enabled = true;
+      };
       description = "Vector modules to reconcile, by the name known to lib/vectorprefs.py.";
     };
     identity = mkOption {
