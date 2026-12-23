@@ -4594,6 +4594,367 @@ app packages named in patches
 
 
 
+## extensions\.ntfy\.enable
+
+
+
+Whether to enable declarative ntfy settings and topic subscriptions\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.package
+
+
+
+ntfy Android package name\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"io.heckel.ntfy"
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.defaultBaseUrl
+
+
+
+Default ntfy server base URL for declared subscriptions\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"https://ntfy.sh"
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.settings
+
+
+
+SharedPreferences keys merged into ` io.heckel.ntfy_preferences.xml `\.
+
+
+
+*Type:*
+attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  AutoDelete = "2592000";
+  AutoDownload = "1048576";
+  BroadcastEnabled = true;
+  ConnectionProtocol = "ws";
+  DarkMode = "2";
+  InsistentMaxPriority = false;
+  MinPriority = "1";
+  UnifiedPushEnabled = true;
+}
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions
+
+
+
+Topic subscriptions upserted into ` databases/AppDatabase ` (` Subscription ` table)\.
+
+
+
+*Type:*
+list of (submodule)
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions\.\*\.autoDelete
+
+
+
+Per-topic auto-delete seconds (-1 = use global default, 0 = never)\.
+
+
+
+*Type:*
+signed integer
+
+
+
+*Default:*
+
+```nix
+-1
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions\.\*\.baseUrl
+
+
+
+ntfy server base URL (without trailing slash)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+config.extensions.ntfy.defaultBaseUrl
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions\.\*\.dedicatedChannels
+
+
+
+Create dedicated Android notification channels for this topic\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions\.\*\.displayName
+
+
+
+Optional custom display name in ntfy\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions\.\*\.insistent
+
+
+
+Per-topic insistent max-priority override (-1 = use global default, 0 = off, 1 = on)\.
+
+
+
+*Type:*
+signed integer
+
+
+
+*Default:*
+
+```nix
+-1
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions\.\*\.instant
+
+
+
+Keep an instant-delivery connection open (recommended on F-Droid builds without FCM)\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions\.\*\.minPriority
+
+
+
+Per-topic minimum priority override (0 = use global default, 1…5 = explicit priority)\.
+
+
+
+*Type:*
+signed integer
+
+
+
+*Default:*
+
+```nix
+0
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
+## extensions\.ntfy\.subscriptions\.\*\.topic
+
+
+
+Topic name on ` baseUrl `\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"homelab-alerts"
+```
+
+*Declared by:*
+ - [modules/ntfy\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/ntfy.nix)
+
+
+
 ## extensions\.prefix
 
 
@@ -4619,8 +4980,6 @@ lib.toLower config.device.name
 
 
 ## extensions\.rexpocket\.enable
-
-
 
 Whether to enable declarative RexPocket hosts and preferences\.
 
@@ -5041,6 +5400,8 @@ floating point number
 
 
 ## extensions\.sounds\.appNotificationSounds\.\<name>\.fadeOut
+
+
 
 Fade-out length in seconds when ` start ` is set\.
 
@@ -7117,8 +7478,6 @@ null
 
 ## extensions\.xgesture\.triggers\.left\.\<name>\.alignOppositeGestures
 
-
-
 Share gesture bindings with the opposite edge handle\.
 
 
@@ -7452,6 +7811,8 @@ null
 
 
 ## extensions\.xgesture\.triggers\.right\.\<name>\.edgeWidthDp
+
+
 
 Explicit edge trigger width in dp (null inherits side default)\.
 
