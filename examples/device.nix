@@ -136,6 +136,24 @@
       };
     };
 
+    lightningdsp = {
+      enable = true;
+      settings.appearance_pure_black = true;
+      activePreset = "Voice";
+      presets.Voice = {
+        dsp_output_control = {
+          output_postgain = 15.0;
+          limiter_threshold = -0.1;
+          limiter_release = 47.01352;
+        };
+        dsp_equalizer = {
+          eq_enable = true;
+          eq_filter_type = "0";
+          eq_interpolation = "0";
+        };
+      };
+    };
+
     vector.enable = true;
     vector.modules = {
       xgesture.settings.service_enabled = true;
