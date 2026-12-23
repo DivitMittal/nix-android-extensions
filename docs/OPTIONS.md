@@ -3031,6 +3031,246 @@ absolute path
 
 
 
+## extensions\.lightningdsp\.enable
+
+
+
+Whether to enable declarative LightningDSP / JamesDSP settings and presets\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/lightningdsp\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/lightningdsp.nix)
+
+
+
+## extensions\.lightningdsp\.package
+
+
+
+LightningDSP (or RootlessJamesDSP) Android package name\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"com.lightning.dsp"
+```
+
+*Declared by:*
+ - [modules/lightningdsp\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/lightningdsp.nix)
+
+
+
+## extensions\.lightningdsp\.activePreset
+
+
+
+Optional preset name from ` presets ` to apply to active ` shared_prefs/dsp_*.xml ` stores\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"Voice"
+```
+
+*Declared by:*
+ - [modules/lightningdsp\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/lightningdsp.nix)
+
+
+
+## extensions\.lightningdsp\.dsp
+
+
+
+Explicit ` dsp_* ` SharedPreferences stores merged on top of ` activePreset ` into ` shared_prefs/<store>.xml `\.
+
+
+
+*Type:*
+attribute set of attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/lightningdsp\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/lightningdsp.nix)
+
+
+
+## extensions\.lightningdsp\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/lightningdsp\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/lightningdsp.nix)
+
+
+
+## extensions\.lightningdsp\.presets
+
+
+
+Named presets written as deterministic ` <name>.tar ` archives under ` /storage/emulated/0/Android/data/<package>/files/Presets/ `\.
+
+
+
+*Type:*
+attribute set of attribute set of attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  Voice = {
+    dsp_equalizer = {
+      eq_enable = true;
+      eq_filter_type = "0";
+      eq_interpolation = "0";
+    };
+    dsp_output_control = {
+      limiter_release = 47.01352;
+      limiter_threshold = -0.1;
+      output_postgain = 15.0;
+    };
+  };
+}
+```
+
+*Declared by:*
+ - [modules/lightningdsp\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/lightningdsp.nix)
+
+
+
+## extensions\.lightningdsp\.prunePresets
+
+
+
+Delete undeclared ` .tar ` files from the app’s ` Presets/ ` directory\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/lightningdsp\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/lightningdsp.nix)
+
+
+
+## extensions\.lightningdsp\.settings
+
+
+
+SharedPreferences keys merged into ` shared_prefs/application.xml `\.
+
+
+
+*Type:*
+attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  appearance_app_theme = "MONET";
+  appearance_pure_black = true;
+}
+```
+
+*Declared by:*
+ - [modules/lightningdsp\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/lightningdsp.nix)
+
+
+
 ## extensions\.magisk\.enable
 
 
@@ -4813,8 +5053,6 @@ config.extensions.ntfy.defaultBaseUrl
 
 ## extensions\.ntfy\.subscriptions\.\*\.dedicatedChannels
 
-
-
 Create dedicated Android notification channels for this topic\.
 
 
@@ -4980,6 +5218,8 @@ lib.toLower config.device.name
 
 
 ## extensions\.rexpocket\.enable
+
+
 
 Whether to enable declarative RexPocket hosts and preferences\.
 
@@ -7262,8 +7502,6 @@ null
 
 ## extensions\.xgesture\.triggers\.bottom\.\<name>\.heightFraction
 
-
-
 Length fraction along the edge (0\.0 to 1\.0)\.
 
 
@@ -7477,6 +7715,8 @@ null
 
 
 ## extensions\.xgesture\.triggers\.left\.\<name>\.alignOppositeGestures
+
+
 
 Share gesture bindings with the opposite edge handle\.
 
