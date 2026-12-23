@@ -13,6 +13,7 @@ import base64
 import json
 from pathlib import Path
 import sqlite3
+import struct
 import sys
 import tempfile
 
@@ -216,6 +217,43 @@ STORES = {
             "routing_enabled": True,
         },
     },
+    # Freeform LibXposed remote-preference modules in Vector's modules_config.db.
+    "onextbox": {
+        "package": "com.mi.onextbox",
+        "file": "vector:lsp_features",
+        "freeform": True,
+        "settings": {},
+    },
+    "rex": {
+        "package": "one.dot.rex",
+        "file": "vector:rex_config",
+        "freeform": True,
+        "settings": {},
+    },
+    "cleanshare": {
+        "package": "eu.hxreborn.cleanshare",
+        "file": "vector:cleanshare",
+        "freeform": True,
+        "settings": {},
+    },
+    "amznkiller": {
+        "package": "eu.hxreborn.amznkiller",
+        "file": "vector:amznkiller",
+        "freeform": True,
+        "settings": {},
+    },
+    "eta": {
+        "package": "io.github.mangi.eta",
+        "file": "vector:eta_prefs",
+        "freeform": True,
+        "settings": {},
+    },
+    "inxlocker": {
+        "package": "io.github.chimio.inxlocker",
+        "file": "vector:selected_installer_package",
+        "freeform": True,
+        "settings": {},
+    },
 }
 
 MIRROR_PACKAGES = {
@@ -255,15 +293,21 @@ def check_manifest(manifest):
         raise ValueError(f"unknown module package {manifest['package']!r}")
     if manifest["file"] != store["file"]:
         raise ValueError(f"prefs file for {manifest['package']} must be {store['file']}")
-    unknown = set(manifest["settings"]) - set(store["settings"])
-    if unknown:
-        raise ValueError(f"unknown settings {sorted(unknown)}")
+    if not store.get("freeform"):
+        unknown = set(manifest["settings"]) - set(store["settings"])
+        if unknown:
+            raise ValueError(f"unknown settings {sorted(unknown)}")
     for key, value in manifest["settings"].items():
-        check_value(key, value, store["settings"][key])
+        if not store.get("freeform"):
+            check_value(key, value, store["settings"][key])
+        else:
+            setting_kind(value)
         if datastore_name(manifest) is None and vector_group(manifest) is None:
             prefs.element(key, value)
         elif datastore_name(manifest) is not None:
             datastore.encode_value(value)
+        elif vector_group(manifest) is not None:
+            java_encode(value)
 
 
 def datastore_name(manifest):
@@ -282,11 +326,34 @@ def prefs_path(manifest):
     return f"/data/data/{manifest['package']}/shared_prefs/{manifest['file']}"
 
 
-# Java ObjectOutputStream of a Boolean, produced by a JDK and checked against
-# java.io.ObjectStreamConstants. The value byte is the last one.
+# Java ObjectOutputStream prefixes for Vector's modules_config.db `configs.data`.
 _JAVA_BOOLEAN = bytes.fromhex(
     "aced0005737200116a6176612e6c616e672e426f6f6c65616e"
     "cd207280d59cfaee0200015a000576616c75657870"
+)
+_JAVA_INT = bytes.fromhex(
+    "aced0005737200116a6176612e6c616e672e496e7465676572"
+    "12e2a0a4f781873802000149000576616c756578720010"
+    "6a6176612e6c616e672e4e756d62657286ac951d0b94e08b0200007870"
+)
+_JAVA_LONG = bytes.fromhex(
+    "aced00057372000e6a6176612e6c616e672e4c6f6e67"
+    "3b8be490cc8f23df0200014a000576616c756578720010"
+    "6a6176612e6c616e672e4e756d62657286ac951d0b94e08b0200007870"
+)
+_JAVA_FLOAT = bytes.fromhex(
+    "aced00057372000f6a6176612e6c616e672e466c6f6174"
+    "daedc9a2db3cf0ec02000146000576616c756578720010"
+    "6a6176612e6c616e672e4e756d62657286ac951d0b94e08b0200007870"
+)
+_JAVA_HASHSET = bytes.fromhex(
+    "aced0005737200116a6176612e7574696c2e48617368536574"
+    "ba44859596b8b7340300007870770c"
+)
+_JAVA_LINKED_HASHSET = bytes.fromhex(
+    "aced0005737200176a6176612e7574696c2e4c696e6b656448617368536574"
+    "d86cd75a95dd2a1e020000787200116a6176612e7574696c2e48617368536574"
+    "ba44859596b8b7340300007870770c"
 )
 VECTOR_DB = "/data/adb/lspd/config/modules_config.db"
 
@@ -299,6 +366,88 @@ def read_boolean(blob):
     if blob is None or not blob.startswith(_JAVA_BOOLEAN) or len(blob) != len(_JAVA_BOOLEAN) + 1:
         return None
     return bool(blob[-1])
+
+
+def java_encode(value):
+    if isinstance(value, bool):
+        return java_boolean(value)
+    if isinstance(value, int):
+        if -2**31 <= value <= 2**31 - 1:
+            return _JAVA_INT + struct.pack(">i", value)
+        return _JAVA_LONG + struct.pack(">q", value)
+    if isinstance(value, float):
+        return _JAVA_FLOAT + struct.pack(">f", value)
+    if isinstance(value, str):
+        raw = value.encode("utf-8")
+        if len(raw) > 0xFFFF:
+            raise ValueError("string too long for Java TC_STRING")
+        return b"\xac\xed\x00\x05\x74" + struct.pack(">H", len(raw)) + raw
+    if isinstance(value, list):
+        if any(not isinstance(item, str) for item in value):
+            raise ValueError("string set values must be strings")
+        items = list(dict.fromkeys(value))
+        cap = max(16, len(items) * 2)
+        out = bytearray(_JAVA_HASHSET)
+        out += struct.pack(">IfI", cap, 0.75, len(items))
+        for item in items:
+            raw = item.encode("utf-8")
+            out += b"\x74" + struct.pack(">H", len(raw)) + raw
+        out += b"\x78"
+        return bytes(out)
+    raise ValueError(f"unsupported Vector remote pref type {type(value).__name__}")
+
+
+def _decode_set_body(blob, pos):
+    if len(blob) < pos + 13:
+        return None
+    _, _, count = struct.unpack(">IfI", blob[pos : pos + 12])
+    pos += 12
+    items = []
+    for _ in range(count):
+        if pos + 3 > len(blob) or blob[pos] != 0x74:
+            return None
+        n = struct.unpack(">H", blob[pos + 1 : pos + 3])[0]
+        if pos + 3 + n > len(blob):
+            return None
+        items.append(blob[pos + 3 : pos + 3 + n].decode("utf-8"))
+        pos += 3 + n
+    return items
+
+
+def java_decode(blob):
+    if blob is None:
+        return None
+    if blob.startswith(_JAVA_BOOLEAN) and len(blob) == len(_JAVA_BOOLEAN) + 1:
+        return bool(blob[-1])
+    if blob.startswith(_JAVA_INT) and len(blob) == len(_JAVA_INT) + 4:
+        return struct.unpack(">i", blob[-4:])[0]
+    if blob.startswith(_JAVA_LONG) and len(blob) == len(_JAVA_LONG) + 8:
+        return struct.unpack(">q", blob[-8:])[0]
+    if blob.startswith(_JAVA_FLOAT) and len(blob) == len(_JAVA_FLOAT) + 4:
+        return struct.unpack(">f", blob[-4:])[0]
+    if blob.startswith(b"\xac\xed\x00\x05\x74") and len(blob) >= 7:
+        n = struct.unpack(">H", blob[5:7])[0]
+        if len(blob) == 7 + n:
+            return blob[7:].decode("utf-8")
+    if blob.startswith(_JAVA_HASHSET):
+        return _decode_set_body(blob, len(_JAVA_HASHSET))
+    if blob.startswith(_JAVA_LINKED_HASHSET):
+        return _decode_set_body(blob, len(_JAVA_LINKED_HASHSET))
+    return None
+
+
+def _same_vector_value(current, wanted):
+    if isinstance(wanted, bool):
+        return isinstance(current, bool) and current is wanted
+    if isinstance(wanted, int):
+        return isinstance(current, int) and not isinstance(current, bool) and current == wanted
+    if isinstance(wanted, float):
+        return isinstance(current, float) and current == wanted
+    if isinstance(wanted, str):
+        return isinstance(current, str) and current == wanted
+    if isinstance(wanted, list):
+        return isinstance(current, list) and set(current) == set(wanted)
+    return False
 
 
 def vector_group(manifest):
@@ -333,7 +482,7 @@ def vector_read(db_path, package, group):
             'SELECT "key", data FROM configs WHERE module_pkg_name = ? AND user_id = ? AND "group" = ?',
             (package, "0", group),
         ).fetchall()
-    return {key: read_boolean(blob) for key, blob in rows}
+    return {key: java_decode(blob) for key, blob in rows}
 
 
 def sql_text(value):
@@ -352,7 +501,7 @@ def vector_write(device, package, group, values):
         f"VALUES ({sql_text(package)}, '', 1);",
     ]
     for key, value in values.items():
-        blob = "X'" + java_boolean(value).hex() + "'"
+        blob = "X'" + java_encode(value).hex() + "'"
         statements.append(
             'INSERT INTO configs (module_pkg_name, user_id, "group", "key", data) '
             f"VALUES ({sql_text(package)}, 0, {sql_text(group)}, {sql_text(key)}, {blob}) "
@@ -377,7 +526,11 @@ def reconcile_vector(device, manifest, apply):
     local = pull_database(device)
     try:
         current = vector_read(local, package, group)
-        changed = [key for key, value in manifest["settings"].items() if current.get(key) is not value]
+        changed = [
+            key
+            for key, value in manifest["settings"].items()
+            if not _same_vector_value(current.get(key), value)
+        ]
         for key in changed:
             print(f"{package} {group}: {key}")
         if not changed:
@@ -392,13 +545,17 @@ def reconcile_vector(device, manifest, apply):
         finally:
             written.unlink()
             written.parent.rmdir()
-        if any(verified.get(key) is not value for key, value in manifest["settings"].items()):
+        if any(
+            not _same_vector_value(verified.get(key), value)
+            for key, value in manifest["settings"].items()
+        ):
             raise RuntimeError(f"{package} preferences did not match after writing")
     finally:
         local.unlink()
         local.parent.rmdir()
     # Telegram read the store when it started. A running copy keeps the old values.
-    device.shell("am", "force-stop", "org.telegram.messenger.web")
+    if package == "com.aoya.telegami":
+        device.shell("am", "force-stop", "org.telegram.messenger.web")
     print(f"{package}: verified")
     return 0
 

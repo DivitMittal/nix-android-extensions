@@ -108,6 +108,20 @@ class ManifestTests(unittest.TestCase):
         self.assertFalse(vectorprefs.read_boolean(vectorprefs.java_boolean(False)))
         self.assertIsNone(vectorprefs.read_boolean(b"not java"))
 
+    def test_java_round_trip_all_types_and_freeform_modules(self):
+        for val in (True, False, 0, 15000, 10**12, 1.5, "com.rosan.installer.x.revived", ["a", "b"]):
+            decoded = vectorprefs.java_decode(vectorprefs.java_encode(val))
+            self.assertTrue(vectorprefs._same_vector_value(decoded, val), f"failed for {val!r}: got {decoded!r}")
+        for name in ("onextbox", "rex", "cleanshare", "amznkiller", "eta", "inxlocker"):
+            store = vectorprefs.STORES[name]
+            vectorprefs.check_manifest(
+                {
+                    "package": store["package"],
+                    "file": store["file"],
+                    "settings": {"flag": True, "count": 3, "label": "ok", "items": ["x"]},
+                }
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
