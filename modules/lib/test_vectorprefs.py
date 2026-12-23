@@ -11,7 +11,7 @@ import vectorprefs
 
 def manifest(module):
     store = vectorprefs.STORES[module]
-    key = next(iter(store["settings"]))
+    key = "sample" if store.get("freeform") else next(iter(store["settings"]))
     return {"package": store["package"], "file": store["file"], "settings": {key: True}}
 
 
