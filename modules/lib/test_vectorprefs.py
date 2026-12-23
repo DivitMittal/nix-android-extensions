@@ -1,5 +1,9 @@
 """Device-free checks for the vector-module prefs reconciler."""
 
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import tempfile
 import unittest
 
 import vectorprefs
@@ -11,9 +15,25 @@ def manifest(module):
     return {"package": store["package"], "file": store["file"], "settings": {key: True}}
 
 
+class SnapshotTests(unittest.TestCase):
+    def test_wal_snapshot_leaves_no_sidecars(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "modules_config.db"
+            source = Path(directory) / "source.db"
+            with closing(sqlite3.connect(source)) as db:
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute('CREATE TABLE configs (module_pkg_name, user_id, "group", key, data)')
+                db.execute("INSERT INTO configs VALUES (?, ?, ?, ?, ?)",
+                           ("app", "0", "features", "flag", vectorprefs.java_boolean(True)))
+                db.commit()
+            path.write_bytes(source.read_bytes())
+            self.assertEqual(vectorprefs.vector_read(path, "app", "features"), {"flag": True})
+            self.assertEqual(list(path.parent.glob("modules_config.db*")), [path])
+
+
 class ManifestTests(unittest.TestCase):
     def test_known_modules_accept(self):
-        for module in ("waenhancer", "instaeclipse"):
+        for module in vectorprefs.STORES:
             vectorprefs.check_manifest(manifest(module))
 
     def test_rejects_unknown_setting(self):
@@ -51,6 +71,37 @@ class ManifestTests(unittest.TestCase):
         item = manifest("telgami")
         vectorprefs.check_manifest(item)
         self.assertEqual(vectorprefs.vector_group(item), "features")
+
+    def test_xgesture_uses_the_datastore(self):
+        item = manifest("xgesture")
+        vectorprefs.check_manifest(item)
+        self.assertEqual(vectorprefs.datastore_name(item), "slide_index_settings")
+        self.assertEqual(
+            vectorprefs.prefs_path(item),
+            "/data/data/com.slideindex.app/files/datastore/slide_index_settings.preferences_pb",
+        )
+
+    def test_cucuto_uses_the_settings_datastore(self):
+        item = manifest("cucuto")
+        vectorprefs.check_manifest(item)
+        self.assertEqual(
+            vectorprefs.prefs_path(item),
+            "/data/data/app.mauri.cucuto/files/datastore/settings.preferences_pb",
+        )
+
+    def test_blackout_and_aanext_use_shared_prefs(self):
+        blackout = manifest("blackout")
+        aanext = manifest("aanext")
+        vectorprefs.check_manifest(blackout)
+        vectorprefs.check_manifest(aanext)
+        self.assertEqual(
+            vectorprefs.prefs_path(blackout),
+            "/data/data/com.umutk.blackout/shared_prefs/blackout.xml",
+        )
+        self.assertEqual(
+            vectorprefs.prefs_path(aanext),
+            "/data/data/io.github.rushiranpise.aanext/shared_prefs/settings.xml",
+        )
 
     def test_boolean_round_trip(self):
         self.assertTrue(vectorprefs.read_boolean(vectorprefs.java_boolean(True)))

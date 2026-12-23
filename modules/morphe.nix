@@ -172,14 +172,13 @@
 
   manifest = pkgs.writeText "${prefix}-morphe.json" (builtins.toJSON ({
       inherit (cfg) mode;
-      apps =
-        lib.mapAttrs (package: app:
-          {
-            inherit (app) version stockFormat;
-            dir = "${builds.${package}}";
-          }
-          // lib.optionalAttrs (cfg.mode == "install") {inherit (app) replaceStock;})
-        enabledApps;
+      apps = lib.mapAttrs (package: app:
+        {
+          inherit (app) version stockFormat;
+          dir = "${builds.${package}}";
+        }
+        // lib.optionalAttrs (cfg.mode == "install") {inherit (app) replaceStock;})
+      enabledApps;
     }
     // lib.optionalAttrs (cfg.mode == "install") {
       signing =

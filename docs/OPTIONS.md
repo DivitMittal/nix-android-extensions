@@ -4,6 +4,8 @@ Generated from the module declarations by `update-docs`; do not edit by hand.
 
 ## extensions\.packages
 
+
+
 Controller-side tools for this device, exported as flake packages\.
 
 
@@ -24,7 +26,1079 @@ lazy attribute set of package
 
 
 
+## extensions\.blackout\.enable
+
+
+
+Whether to enable declarative BlackOut OLED dark-mode configuration\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.package
+
+
+
+BlackOut Android package name\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"com.umutk.blackout"
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.crush_apps
+
+Packages with black crush enabled\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.editor_apps
+
+
+
+Packages with recolor editor enabled\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.fd_apps
+
+
+
+Packages with Force Dark enabled\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.inv_apps
+
+
+
+Packages with inversion enabled\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.lsp_off
+
+
+
+Packages excluded from LSPosed hooks\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.ly_apps
+
+
+
+Packages with overlay dimming enabled\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.pages_apps
+
+
+
+Packages in the Pages list\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.pgmod_apps
+
+
+
+Packages with Dark Pages module hook enabled\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.appLists\.smart_apps
+
+
+
+Packages with Smart Dark enabled\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.apps
+
+
+
+Per-package BlackOut rules (` rc_* `, ` ov_* `, ` ovno_* `, ` pgview_* `)\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.apps\.\<name>\.overlay
+
+
+
+Resource overlay color map string written to ` ov_<pkg> ` (` name=rrggbb;... `)\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.apps\.\<name>\.overlayRefused
+
+
+
+Whether overlay application is refused (` ovno_<pkg> `)\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.apps\.\<name>\.pageViews
+
+
+
+View class/ID names for Dark Pages view-effect hooks (` pgview_<pkg> `)\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.apps\.\<name>\.recolor
+
+
+
+Recolor rule string written to ` rc_<pkg> `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.extraSettings
+
+
+
+Additional raw SharedPreferences keys merged into ` blackout.xml ` (` null ` deletes a key)\.
+
+
+
+*Type:*
+attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.file
+
+
+
+SharedPreferences XML file inside BlackOut’s shared_prefs directory\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"blackout.xml"
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.prefer
+
+
+
+Preferred privilege backend (` prefer `)\.
+
+
+
+*Type:*
+null or one of “root”, “shizuku”, “adb”
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"root"
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.crush_level
+
+
+
+Black crush level\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.dim_level
+
+
+
+Root extra-dim level\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.keep
+
+
+
+Percentage of original grey to keep (0\.0 = pure black)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.limit
+
+
+
+Maximum dark grey luminance threshold to crush to black (default 56\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.ly_alpha
+
+
+
+Overlay dimming layer alpha\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.ly_color
+
+
+
+Overlay dimming layer color integer\.
+
+
+
+*Type:*
+null or signed integer
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.pg_b
+
+
+
+Dark Pages background blue channel (0\.0-255\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.pg_g
+
+
+
+Dark Pages background green channel (0\.0-255\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.pg_r
+
+
+
+Dark Pages background red channel (0\.0-255\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.pg_strength
+
+
+
+Dark Pages inversion strength\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.pg_text
+
+
+
+Dark Pages text brightness (0\.0-255\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.sliders\.tint
+
+
+
+Optional ARGB tint integer for crushed greys (0 = none)\.
+
+
+
+*Type:*
+null or signed integer
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.amo_soft
+
+
+
+Soften near-white text/surfaces on AMOLED to reduce halation\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.fdsys_on
+
+
+
+Enable system-wide Force Dark\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.glob_pure
+
+
+
+Enable global pure black mode\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.hook_test
+
+
+
+Enable BlackOut hook diagnostics/counters\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.inv_on
+
+
+
+Enable display inversion\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.lsp_on
+
+
+
+Enable LSPosed/Vector hooks\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.ly_on
+
+
+
+Enable overlay dimming layer\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.ly_protect
+
+
+
+Protect the overlay dimming layer\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.pg_hue
+
+
+
+Preserve hue when inverting light pages\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.pg_on
+
+
+
+Enable Dark Pages mode\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.sysdark_on
+
+
+
+Force system dark theme\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
+## extensions\.blackout\.switches\.web_black
+
+
+
+Turn dark WebView backgrounds pure black\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/blackout\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/blackout.nix)
+
+
+
 ## extensions\.checks
+
+
 
 Device-free tests for this device, exported as flake checks\.
 
@@ -43,6 +1117,970 @@ lazy attribute set of package
 
 *Declared by:*
  - [modules/extensions\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/extensions.nix)
+
+
+
+## extensions\.cucuto\.enable
+
+
+
+Whether to enable declarative Cucuto sound packs, repositories, and per-contact voice routing\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.package
+
+
+
+Cucuto Android package name\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"app.mauri.cucuto"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts
+
+
+
+Per-contact voice and ringtone assignments upserted into ` cucuto.db `\.
+For private phone numbers / JIDs, you can keep this empty and pass
+` --contacts-file /path/to/contacts.json ` at deploy time instead\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.displayName
+
+
+
+Contact display name in Cucuto\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+<name>
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.groupPolicy
+
+
+
+Group routing policy (` GROUP `, etc\.)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"GROUP"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.isGroup
+
+
+
+Whether this entry represents a group conversation\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.keys
+
+
+
+Contact keys (` PHONE_NUMBER `, ` PHONE_JID `, ` LID `, etc\.) matched by Cucuto\.
+
+
+
+*Type:*
+list of (submodule)
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.keys\.\*\.packageName
+
+
+
+Messaging app package name (empty string for generic ` PHONE_NUMBER ` keys)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+""
+```
+
+
+
+*Example:*
+
+```nix
+"com.whatsapp"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.keys\.\*\.displayName
+
+
+
+Optional key-level display name\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.keys\.\*\.kind
+
+
+
+Key kind (` PHONE_NUMBER `, ` PHONE_JID `, ` LID `, etc\.)\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"PHONE_JID"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.keys\.\*\.value
+
+
+
+Contact identifier value for ` kind `\.
+
+
+
+*Type:*
+string
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.ringtone
+
+
+
+Optional phone ringtone assignment for this contact\.
+
+
+
+*Type:*
+null or (submodule)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.ringtone\.characterId
+
+
+
+Character ID for call ringtone\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.ringtone\.choice
+
+
+
+Ringtone choice kind (` CHARACTER `, etc\.)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"CHARACTER"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.ringtone\.followsVoice
+
+
+
+Whether the ringtone follows the contact’s voice assignment\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.ringtone\.mode
+
+
+
+Ringtone selection mode\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"RANDOM"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.ringtone\.packId
+
+
+
+Pack ID for call ringtone (null when following voice or system)\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.ringtone\.rules
+
+
+
+Optional serialized ringtone rules JSON\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.ringtone\.variant
+
+
+
+Specific ringtone variant file if fixed\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.voice
+
+
+
+Notification voice assignment for this contact\.
+
+
+
+*Type:*
+null or (submodule)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.voice\.characterId
+
+
+
+Character ID inside ` packId `\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"frog"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.voice\.disabledClips
+
+
+
+Clip paths disabled for this contact\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.voice\.hapticOverride
+
+
+
+Optional JSON haptic override string\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.contacts\.\<name>\.voice\.packId
+
+
+
+Installed sound pack ID\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"app.mauri.demo.chiptune-critters"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.datastore
+
+
+
+AndroidX Preferences DataStore name inside ` files/datastore/ `\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"settings"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.packs
+
+
+
+Declarative sound packs installed into ` files/packs/<packId>/<version>/ ` and registered in ` installed_packs `\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.packs\.\<name>\.downloadUrl
+
+
+
+Optional download URL recorded on the ` installed_packs ` row (defaults to ` url `)\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.packs\.\<name>\.hash
+
+
+
+SRI hash for ` url `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.packs\.\<name>\.path
+
+
+
+Local directory or Nix derivation containing an unpacked Cucuto pack (` pack.json ` + clips)\.
+
+
+
+*Type:*
+null or absolute path
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.packs\.\<name>\.repositoryUrl
+
+
+
+Optional repository URL recorded on the ` installed_packs ` row\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.packs\.\<name>\.url
+
+
+
+URL of a ` .cucuto ` / ` .zip ` sound pack archive to fetch and unpack in Nix\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.removeUndeclaredPacks
+
+
+
+When true, remove installed packs not listed in ` packs `\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.repositories
+
+
+
+Pack repositories upserted into ` cucuto.db ` (` repositories ` table)\.
+
+
+
+*Type:*
+list of (submodule)
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.repositories\.\*\.enabled
+
+
+
+Whether this repository is enabled\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.repositories\.\*\.authType
+
+
+
+Repository auth type (` NONE `, etc\.)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"NONE"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.repositories\.\*\.isDefault
+
+
+
+Whether this repository is marked as default\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.repositories\.\*\.name
+
+
+
+Display name shown in Cucuto’s Discover tab\.
+
+
+
+*Type:*
+string
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.repositories\.\*\.url
+
+
+
+Repository index JSON URL\.
+
+
+
+*Type:*
+string
+
+
+
+*Example:*
+
+```nix
+"https://cucuto.mauri.app/repo/index.json"
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
+
+
+
+## extensions\.cucuto\.settings
+
+
+
+DataStore keys merged into ` settings.preferences_pb ` (e\.g\. ` routing_enabled `, ` onboarding_completed `)\.
+
+
+
+*Type:*
+attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{
+  routing_enabled = true;
+}
+```
+
+*Declared by:*
+ - [modules/cucuto\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/cucuto.nix)
 
 
 
@@ -458,8 +2496,6 @@ config.extensions.identity
 
 
 ## extensions\.kernelsu\.modules
-
-
 
 KernelSU modules by ID; each name must equal the zip’s module\.prop ` id= `\.
 
@@ -2928,6 +4964,208 @@ true
 
 
 
+## extensions\.sounds\.appNotificationSounds
+
+
+
+Per-app notification channel sounds, reconciled by ` <prefix>-app-sounds `
+(independent of ` ringtone `/` notification ` so it does not require private
+FLACs in the store)\. Installs a KernelSU/Magisk ` post-fs-data.d ` script
+that updates ` /data/system/notification_policy.xml ` before ` system_server `
+boots\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
+## extensions\.sounds\.appNotificationSounds\.\<name>\.packages
+
+
+
+Android package names whose audible notification channels use this sound\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
+## extensions\.sounds\.appNotificationSounds\.\<name>\.duration
+
+
+
+Clip length in seconds when ` start ` is set\.
+
+
+
+*Type:*
+floating point number
+
+
+
+*Default:*
+
+```nix
+3.0
+```
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
+## extensions\.sounds\.appNotificationSounds\.\<name>\.fadeOut
+
+Fade-out length in seconds when ` start ` is set\.
+
+
+
+*Type:*
+floating point number
+
+
+
+*Default:*
+
+```nix
+0.4
+```
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
+## extensions\.sounds\.appNotificationSounds\.\<name>\.minImportance
+
+
+
+Minimum Android NotificationChannel importance to patch (default 3 = DEFAULT/audible)\.
+
+
+
+*Type:*
+integer between 1 and 5 (both inclusive)
+
+
+
+*Default:*
+
+```nix
+3
+```
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
+## extensions\.sounds\.appNotificationSounds\.\<name>\.name
+
+
+
+Basename in ` /storage/emulated/0/Notifications/<name>.flac `\.
+
+
+
+*Type:*
+string
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
+## extensions\.sounds\.appNotificationSounds\.\<name>\.source
+
+
+
+Audio file for these apps’ notification channels\.
+
+
+
+*Type:*
+package
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
+## extensions\.sounds\.appNotificationSounds\.\<name>\.start
+
+
+
+Optional trim start in seconds; null copies the source as-is (or converts to FLAC)\.
+
+
+
+*Type:*
+null or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
+## extensions\.sounds\.identity
+
+
+
+getprop values the connected device must report for ` <prefix>-app-sounds `\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/sounds\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/sounds.nix)
+
+
+
 ## extensions\.sounds\.notification
 
 
@@ -3538,6 +5776,183 @@ attribute set of (boolean or string or signed integer or floating point number)
 
 
 
+## extensions\.termux-launcher\.enable
+
+
+
+Whether to enable declarative Termux Launcher settings\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
+## extensions\.termux-launcher\.package
+
+
+
+Termux Launcher Android package name\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"com.termux.launcher.nix"
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
+## extensions\.termux-launcher\.activity
+
+
+
+Launcher activity restarted after applying settings\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"com.termux.app.TermuxActivity"
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
+## extensions\.termux-launcher\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
+## extensions\.termux-launcher\.pinnedItems
+
+
+
+Optional path to a JSON file reconciled against ` main.app_launcher_pinned_items_v2 `\.
+Refresh from the phone with ` <prefix>-launcher --serial SERIAL dump-pinned `\.
+
+
+
+*Type:*
+null or absolute path
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
+## extensions\.termux-launcher\.stores
+
+
+
+SharedPreferences stores to merge (` main ` maps to ` <package>_preferences.xml `)\.
+Undeclared keys are kept; ` null ` deletes a key\.
+
+
+
+*Type:*
+attribute set of attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  layouts = {
+    home = {
+      jsonMerge = {
+        dock_design = "glass_tray";
+        portrait = {
+          "dress.status_bar" = false;
+        };
+      };
+    };
+  };
+  main = {
+    terminal_engine = "ghostty";
+    x11_display_dpi = 312;
+  };
+}
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
 ## extensions\.thunderbird\.enable
 
 
@@ -3781,6 +6196,25 @@ attribute set of (submodule)
 { }
 ```
 
+
+
+*Example:*
+
+```nix
+{
+  cucuto = {
+    settings = {
+      routing_enabled = true;
+    };
+  };
+  xgesture = {
+    settings = {
+      service_enabled = true;
+    };
+  };
+}
+```
+
 *Declared by:*
  - [modules/vector\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/vector.nix)
 
@@ -3795,7 +6229,122 @@ Switches merged over the store’s defaults\. Keys must exist in that store\.
 
 
 *Type:*
-attribute set of boolean
+attribute set of (boolean or signed integer or floating point number or string or list of string)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  left_edge_enabled = true;
+  service_enabled = true;
+}
+```
+
+*Declared by:*
+ - [modules/vector\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/vector.nix)
+
+
+
+## extensions\.xgesture\.enable
+
+
+
+Whether to enable declarative XGesture configuration (DataStore, triggers, gesture rules, dock, multitouch, physical keys)\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.package
+
+
+
+XGesture Android package name\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"com.slideindex.app"
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.datastore
+
+
+
+AndroidX Preferences DataStore name inside ` files/datastore/ `\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"slide_index_settings"
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.dock
+
+
+
+SharedPreferences keys merged into ` dock_settings.xml `\.
+
+
+
+*Type:*
+attribute set of anything
 
 
 
@@ -3806,6 +6355,1552 @@ attribute set of boolean
 ```
 
 *Declared by:*
- - [modules/vector\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/vector.nix)
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.extraStores
+
+
+
+Additional SharedPreferences XML files (without ` .xml `) to merge inside ` shared_prefs/ `\.
+
+
+
+*Type:*
+attribute set of attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures
+
+
+
+Edge gesture rules encoded into ` gesture_rules ` (merged by rule ID unless ` replaceRules = true `)\.
+
+
+
+*Type:*
+list of (submodule)
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.enabled
+
+
+
+Whether this rule is enabled\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.action
+
+
+
+Action name (e\.g\. ` back `, ` home `, ` recents `, ` task_switcher `, ` floating_pointer `) or integer ID\.
+
+
+
+*Type:*
+string or signed integer
+
+
+
+*Example:*
+
+```nix
+"back"
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.body
+
+
+
+Optional action payload string (e\.g\. package name, panel ID, component ID)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+""
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.handleId
+
+
+
+Trigger handle ID on ` side `\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"default"
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.id
+
+
+
+Optional explicit rule ID (defaults to ` slot-<side>-<handleId>-<triggerId> `)\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.priority
+
+
+
+Rule priority\.
+
+
+
+*Type:*
+signed integer
+
+
+
+*Default:*
+
+```nix
+0
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.side
+
+
+
+Edge side for this gesture rule\.
+
+
+
+*Type:*
+one of “left”, “right”, “bottom”, “top”
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.trigger
+
+
+
+Trigger type name (e\.g\. ` short_swipe_in `, ` long_swipe_in `, ` short_single_tap `) or integer ID\.
+
+
+
+*Type:*
+string or signed integer
+
+
+
+*Example:*
+
+```nix
+"short_swipe_in"
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.gestures\.\*\.triggerMode
+
+
+
+Trigger dispatch mode (` default `, ` on_release `, ` continuous `, ` immediate `, or integer ID)\.
+
+
+
+*Type:*
+one of “default”, “on_release”, “continuous”, “immediate” or signed integer
+
+
+
+*Default:*
+
+```nix
+"default"
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.multitouch
+
+
+
+SharedPreferences keys merged into ` multitouch_gesture_settings.xml `\.
+
+
+
+*Type:*
+attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.physicalKey
+
+
+
+SharedPreferences keys merged into ` physical_key_gesture_settings.xml `\.
+
+
+
+*Type:*
+attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.replaceRules
+
+
+
+When true, ` gestures ` replaces the entire ` gesture_rules ` set instead of merging by rule ID\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.settings
+
+
+
+Scalar DataStore keys merged into ` slide_index_settings.preferences_pb `\.
+Mirror XMLs (` gesture_service_enabled_mirror.xml `,
+` predictive_back_startup_mirror.xml `, ` shake_enabled_mirror.xml `) are
+updated automatically when their corresponding keys are declared\.
+
+
+
+*Type:*
+attribute set of anything
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  accessibility_keep_alive = true;
+  hide_from_recents = true;
+  predictive_back_enabled = true;
+  privilege_mode = "root";
+  service_enabled = true;
+  system_gesture_takeover_bottom = true;
+  system_gesture_takeover_sides = true;
+  system_gesture_takeover_top = false;
+}
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom
+
+
+
+Bottom-edge trigger handles (` bottom_trigger_handles `), merged by handle ID\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.enabled
+
+
+
+Whether this trigger handle is active\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.alignOppositeDesign
+
+
+
+Mirror visual design with the opposite edge\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.alignOppositeGestures
+
+
+
+Share gesture bindings with the opposite edge handle\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.alignOppositeSide
+
+
+
+Mirror handle position with the opposite edge\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.edgeWidthDp
+
+
+
+Explicit edge trigger width in dp (null inherits side default)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.heightFraction
+
+
+
+Length fraction along the edge (0\.0 to 1\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.id
+
+
+
+Handle ID (the built-in handle is ` default `)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+<name>
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.longSwipeDistanceDp
+
+
+
+Long swipe threshold in dp (default 120\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.passthrough
+
+
+
+Enable touch passthrough on this handle\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.shortSwipeDistanceDp
+
+
+
+Short swipe threshold in dp (default 60\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.bottom\.\<name>\.topFraction
+
+
+
+Top/start offset fraction along the edge (0\.0 to 1\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left
+
+
+
+Left-edge trigger handles (` left_trigger_handles `), merged by handle ID\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.enabled
+
+
+
+Whether this trigger handle is active\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.alignOppositeDesign
+
+
+
+Mirror visual design with the opposite edge\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.alignOppositeGestures
+
+
+
+Share gesture bindings with the opposite edge handle\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.alignOppositeSide
+
+
+
+Mirror handle position with the opposite edge\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.edgeWidthDp
+
+
+
+Explicit edge trigger width in dp (null inherits side default)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.heightFraction
+
+
+
+Length fraction along the edge (0\.0 to 1\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.id
+
+
+
+Handle ID (the built-in handle is ` default `)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+<name>
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.longSwipeDistanceDp
+
+
+
+Long swipe threshold in dp (default 120\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.passthrough
+
+
+
+Enable touch passthrough on this handle\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.shortSwipeDistanceDp
+
+
+
+Short swipe threshold in dp (default 60\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.left\.\<name>\.topFraction
+
+
+
+Top/start offset fraction along the edge (0\.0 to 1\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right
+
+
+
+Right-edge trigger handles (` right_trigger_handles `), merged by handle ID\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.enabled
+
+
+
+Whether this trigger handle is active\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.alignOppositeDesign
+
+
+
+Mirror visual design with the opposite edge\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.alignOppositeGestures
+
+
+
+Share gesture bindings with the opposite edge handle\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.alignOppositeSide
+
+
+
+Mirror handle position with the opposite edge\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.edgeWidthDp
+
+Explicit edge trigger width in dp (null inherits side default)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.heightFraction
+
+
+
+Length fraction along the edge (0\.0 to 1\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.id
+
+
+
+Handle ID (the built-in handle is ` default `)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+<name>
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.longSwipeDistanceDp
+
+
+
+Long swipe threshold in dp (default 120\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.passthrough
+
+
+
+Enable touch passthrough on this handle\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.shortSwipeDistanceDp
+
+
+
+Short swipe threshold in dp (default 60\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.right\.\<name>\.topFraction
+
+
+
+Top/start offset fraction along the edge (0\.0 to 1\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top
+
+
+
+Top-edge trigger handles (` top_trigger_handles `), merged by handle ID\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.enabled
+
+
+
+Whether this trigger handle is active\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.alignOppositeDesign
+
+
+
+Mirror visual design with the opposite edge\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.alignOppositeGestures
+
+
+
+Share gesture bindings with the opposite edge handle\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.alignOppositeSide
+
+
+
+Mirror handle position with the opposite edge\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.edgeWidthDp
+
+
+
+Explicit edge trigger width in dp (null inherits side default)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.heightFraction
+
+
+
+Length fraction along the edge (0\.0 to 1\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.id
+
+
+
+Handle ID (the built-in handle is ` default `)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+<name>
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.longSwipeDistanceDp
+
+
+
+Long swipe threshold in dp (default 120\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.passthrough
+
+
+
+Enable touch passthrough on this handle\.
+
+
+
+*Type:*
+null or boolean
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.shortSwipeDistanceDp
+
+
+
+Short swipe threshold in dp (default 60\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
+
+
+
+## extensions\.xgesture\.triggers\.top\.\<name>\.topFraction
+
+
+
+Top/start offset fraction along the edge (0\.0 to 1\.0)\.
+
+
+
+*Type:*
+null or signed integer or floating point number
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/xgesture\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/xgesture.nix)
 
 
