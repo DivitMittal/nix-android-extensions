@@ -1,5 +1,6 @@
-"""Device-free tests for the BlackOut SharedPreferences reconciler."""
+"""Device-free tests for the BlackOut SharedPreferences and Vector remote prefs reconciler."""
 
+import sqlite3
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -73,6 +74,29 @@ class BlackOutTests(unittest.TestCase):
                 "fd_apps": ["a", "b"],
             },
         )
+
+    def test_reconcile_vector_db_is_idempotent(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute(
+            'CREATE TABLE configs ('
+            'module_pkg_name TEXT, user_id INTEGER, "group" TEXT, "key" TEXT, data BLOB, '
+            'PRIMARY KEY (module_pkg_name, user_id, "group", "key"))'
+        )
+        values = {
+            "lsp_on": True,
+            "tint": 0,
+            "pg_text": 235.0,
+            "prefer": "root",
+            "fd_apps": ["com.moonshot.kimichat"],
+        }
+        first = blackout.reconcile_vector_db(conn, "com.umutk.blackout", "blackout", values)
+        self.assertEqual(sorted(first), sorted(values))
+        second = blackout.reconcile_vector_db(conn, "com.umutk.blackout", "blackout", values)
+        self.assertEqual(second, [])
+        values["lsp_on"] = False
+        third = blackout.reconcile_vector_db(conn, "com.umutk.blackout", "blackout", values)
+        self.assertEqual(third, ["lsp_on"])
+        conn.close()
 
 
 if __name__ == "__main__":
