@@ -49,6 +49,30 @@
       package = "app.mauri.cucuto";
       file = "datastore:settings";
     };
+    onextbox = {
+      package = "com.mi.onextbox";
+      file = "vector:lsp_features";
+    };
+    rex = {
+      package = "one.dot.rex";
+      file = "vector:rex_config";
+    };
+    cleanshare = {
+      package = "eu.hxreborn.cleanshare";
+      file = "vector:cleanshare";
+    };
+    amznkiller = {
+      package = "eu.hxreborn.amznkiller";
+      file = "vector:amznkiller";
+    };
+    eta = {
+      package = "io.github.mangi.eta";
+      file = "vector:eta_prefs";
+    };
+    inxlocker = {
+      package = "io.github.chimio.inxlocker";
+      file = "vector:selected_installer_package";
+    };
   };
   settingType = types.oneOf [types.bool types.int types.float types.str (types.listOf types.str)];
   manifestFor = name: declared:
