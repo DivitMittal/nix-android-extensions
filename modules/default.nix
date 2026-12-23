@@ -3,7 +3,7 @@
 # nix-android's `lib.mkDevice`; `default` imports all of them. Selective
 # imports must also include `extensions`.
 let
-  all = {imports = [./blackout.nix ./cucuto.nix ./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./magisk.nix ./managed-config.nix ./morphe.nix ./nexfusion.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./termux-launcher.nix ./thunderbird.nix ./titanium.nix ./vector.nix ./xgesture.nix];};
+  all = {imports = [./blackout.nix ./cucuto.nix ./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./magisk.nix ./managed-config.nix ./morphe.nix ./nexfusion.nix ./ntfy.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./termux-launcher.nix ./thunderbird.nix ./titanium.nix ./vector.nix ./xgesture.nix];};
 in {
   inherit all;
   default = all;
@@ -18,6 +18,7 @@ in {
   managed-config = import ./managed-config.nix;
   morphe = import ./morphe.nix;
   nexfusion = import ./nexfusion.nix;
+  ntfy = import ./ntfy.nix;
   rexpocket = import ./rexpocket.nix;
   sounds = import ./sounds.nix;
   syncthing = import ./syncthing.nix;

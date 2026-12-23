@@ -127,6 +127,15 @@
       ];
     };
 
+    ntfy = {
+      enable = true;
+      settings = {
+        DarkMode = "2";
+        ConnectionProtocol = "ws";
+        UnifiedPushEnabled = true;
+      };
+    };
+
     vector.enable = true;
     vector.modules = {
       xgesture.settings.service_enabled = true;
