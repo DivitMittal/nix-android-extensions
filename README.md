@@ -19,153 +19,85 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-Exported as `androidModules.{default,all,enforcedoze,extensions,kernelsu,keyboard,koreader,magisk,managed-config,morphe,nexfusion,rexpocket,sounds,syncthing,thunderbird,titanium,vector}`.
-These are ordinary Nix modules imported into `nix-android.lib.mkDevice`, not
-flake-parts modules. `default` imports all of them. Selective imports must also
-include `androidModules.extensions`. The full option reference is
-[docs/OPTIONS.md](docs/OPTIONS.md), generated from the declarations.
+## Problem
 
-Python reconcilers live in `modules/lib/` (`prefs.py` holds the shared
-SharedPreferences/root push helpers; tests are `test_*.py`).
-`config.extensions.shared.{keyboard,lib}` gives a device's own tools the same
-helpers for `PYTHONPATH`.
+[nix-android](https://github.com/devindudeman/nix-android) converges what an
+unprivileged `adb shell` can reach: apps, settings, permissions. The rest of a
+phone's configuration sits in stores with no management API, such as private app
+data, Vector's preference database, root-manager policy and files indexed by
+MediaStore.
 
-## Usage
+These modules extend the device's option tree to cover that state. Each one
+contributes a controller-side tool built with its manifest, and tests that run
+without a phone. No management agent runs on the device, although a few modules
+leave a boot script that reapplies state Android does not keep.
 
-```nix
-{
-  inputs.nix-android-extensions = {
-    url = "github:DivitMittal/nix-android-extensions";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
+## Architecture
 
-  outputs = {nix-android, nix-android-extensions, nixpkgs, ...}: {
-    androidConfigurations.phone = nix-android.lib.mkDevice {
-      system = "x86_64-linux";
-      modules = [
-        nix-android-extensions.androidModules.default
-        ./phone.nix
-        # The extensions build controller-side tools, so they need pkgs.
-        {_module.args.pkgs = nixpkgs.legacyPackages.x86_64-linux;}
-      ];
-      lockFile = ./apps.lock.json;
-    };
-  };
-}
+```mermaid
+flowchart LR
+  opts["extensions.*<br/>typed options"] --> eval["mkDevice<br/>evaluation"]
+  eval --> guard{"cross-module<br/>guards"}
+  guard -- conflict --> stop["evaluation fails"]
+  guard -- ok --> tool["reconciler + manifest<br/>in the Nix store"]
+  tool --> plan["plan"]
+  tool --> apply["apply"]
+  dev[("device state")] -- "read over ADB" --> plan
+  apply -- "write" --> dev
 ```
 
-Lift `config.extensions.packages` and `config.extensions.checks` into the
-flake's per-system `packages` and `checks` to get `nix run .#<prefix>-keyboard`
-and the device-free tests in `nix flake check`.
-[examples/device.nix](examples/device.nix) is the device CI builds.
+Evaluating or building a device never contacts it. Extension tools run
+separately from the upstream convergence engine, whose manifest is unchanged.
 
-## Layout
+## Ownership
 
-- `modules/`: typed options, builders and shared deployment code.
-- `modules/{keyboard,koreader,kernelsu,lib}/`: the Python reconcilers and their tests.
-- `examples/device.nix`: every extension that needs no private fixtures, built in CI.
-- `flake/`: devshell, formatters, checks, option docs and CI (rendered by actions.nix).
+An Android app rewrites its own configuration, so replacing a whole file would
+discard state the user or the app created. Each module defines how much it owns:
 
-## Development
+| Semantics | Applied to | Undeclared state |
+| --- | --- | --- |
+| Merge | App preferences, Vector module settings, Syncthing peers and folders | Kept |
+| Exact set | KernelSU root grants, update-detach list, packages removed by App Nuker | Removed |
+| Exact file | Managed app restrictions | Replaced for a listed package, untouched otherwise |
+| Import | Thunderbird accounts | Outside the module's control after import |
 
-`nix develop` (or direnv) enters the devshell. `update-docs` regenerates
-`docs/OPTIONS.md`; the `options-doc` check fails while it is stale.
+For optional root-manager settings, `null` means unmanaged and an empty value
+means cleared. Root grants never revoke the ADB shell, because the tooling runs
+through it.
 
-```sh
-nix build .#checks.x86_64-linux.python-tests   # every reconciler's unit tests
-nix build .#checks.x86_64-linux.example-device # the example device's tools and checks
-nix run .#render-workflows                     # rewrite .github/workflows from flake/actions
-```
+## Invariants
 
-## Examples
+- **Conflicts fail at evaluation.** A device has one root manager. An app cannot be patched by both Morphe and NexFusion, and where Vector scopes are declared, a NexFusion target must be within its scope.
+- **The device is identified first.** Reconcilers that take an identity compare the declared `getprop` values before changing anything. The root-manager reconciler refuses to run without one.
+- **Root module archives are pinned by hash.** The digest is checked again after transfer, and the archive's own id must match its declaration.
+- **Pending is distinct from failure.** The root-manager reconciler, among others, exits with `3` when a plan finds changes.
+- **Several reconcilers read their writes back**, and treat a mismatch as an error.
 
-```nix
-extensions.koreader = {
-  enable = true;
-  source = ./koreader; # sources.json, payload/, test_config.lua
-  plugins = ["koassistant" "fastreader"];
-};
-extensions.keyboard = {
-  enable = true;
-  driver = ./keyboard; # identity-aware keyboard.py and tests
-};
-```
+## Design notes
 
-`extensions.identity` holds the `getprop` values every reconciler checks before
-it touches the phone (each module's own `identity` option defaults to it):
+- **Install receipts live outside module directories.** Zygisk Next treats an unexpected file in its directory as corruption, so digests are recorded elsewhere.
+- **DataStore files are merged at the wire level.** Entries that are not declared are copied as raw bytes, including field types this code does not know, so app state survives a format it has not seen.
+- **A launcher is disabled while its preferences change.** Android restarts the active home app immediately after a force-stop, and it would write its stale copy over the change.
+- **On rooted devices, Morphe patches are bind-mounted over the stock APK.** The installed app keeps its original signature. The mount requires the exact stock version the patch was built against, and is recreated at boot because install paths change. Without root, the app is signed with another key, so replacing the stock app is opt-in: it loses that app's data.
+- **KernelSU and Magisk share one reconciler** with two backends. Settings that exist only in KernelSU are absent from the Magisk options instead of being ignored.
+- **Mail passwords are injected at run time.** The store copy holds placeholders, and the completed import file is deleted from the phone after use.
 
-```nix
-extensions.identity = {
-  "ro.product.model" = "CPH2767";
-  "ro.product.device" = "OP612DL1";
-};
-```
+## Verification
 
-`extensions.koreader.managed` lists the shared-storage paths the deployer owns
-(default: every payload file, each plugin directory and the manifest), and
-`extraBackups` adds device-specific settings files to back up before deploy.
+Reconcilers have unit tests that use no device. CI builds an example device with
+every module imported, once for each root manager, and asserts that conflicting
+combinations fail to evaluate. The option reference is generated from the
+declarations and checked for staleness.
 
-`extensions.kernelsu` builds `<prefix>-ksu`, the KernelSU reconciler
-(`kernelsu/ksu.py`). The host only sets values; each option left `null` skips
-that reconciler:
+## Limits
 
-```nix
-extensions.kernelsu = {
-  enable = true;
-  modules.zygisk_detach = {url = "..."; sha256 = "..."; order = 50;};
-  modules.my_module.archive = ./my-module.zip; # local build
-  modules.old_module.absent = true;            # uninstall
-  rootGrants = import ./root.nix;
-  detach = import ./zygisk-detach.nix;          # also Aurora's blacklist
-  # shellscaled, hiding, duckusb, hma, appNuker, appNukerWhiteouts, vectorScopes, uninstall, disable
-};
-```
+- Preference stores are private formats. A module can break when its app changes, so some are pinned to a known version.
+- Changes are applied in sequence and are not transactional. A failure leaves earlier changes in place.
+- Some changes take effect only after a reboot or an app restart.
+- Per-user state is managed for the owner profile only.
 
-`<prefix>-ksu --only MODULE_ID apply` reconciles a single declared module.
+## References
 
-`extensions.magisk` is the same reconciler for a Magisk device, built as
-`<prefix>-magisk` (`ksu.py --backend magisk`). It takes the same options minus
-the KernelSU-only `rootGrants` and `hiding`. Modules install with
-`magisk --install-module`, and enable, disable and uninstall through Magisk's
-`disable`/`remove` flag files; reboot to activate. A device enables one of the
-two.
-
-```nix
-extensions.magisk = {
-  enable = true;
-  modules.my_module.archive = ./my-module.zip;
-};
-```
-
-Each tool is named `<prefix>-<tool>`, where `extensions.prefix` defaults to the
-lowercased device name. On a device named M1, `m1-koreader-deploy` supplies the
-pinned bundle automatically:
-
-```sh
-nix run .#m1-koreader-deploy -- --serial SERIAL         # review only
-nix run .#m1-koreader-deploy -- --serial SERIAL --apply # back up and deploy
-nix run .#m1-keyboard -- --serial SERIAL plan
-nix run .#m1-keyboard -- --serial SERIAL apply
-nix run .#m1-rexpocket -- --serial SERIAL plan       # Rex hosts + prefs
-nix run .#m1-rexpocket -- --serial SERIAL apply
-nix run .#m1-syncthing -- --serial SERIAL plan        # keys, peers, folders, prefs
-nix run .#m1-syncthing -- --serial SERIAL apply --pair-local L1
-nix run .#m1-titanium -- --serial SERIAL apply        # Titanium extension declarations
-nix run .#m1-titanium -- --serial SERIAL verify       # check installed state after launching
-nix run .#m1-thunderbird -- SERIAL                     # interactive import
-```
-
-Deployment remains explicit and separate from `android-rebuild switch`.
-Evaluating or building modules never contacts or changes a phone. Root-only
-operations and interactive Thunderbird import are deliberately not automatic
-post-switch hooks. Upstream's manifest and convergence engine are unchanged.
-The extension layer runs on the controller, not as an on-device service.
-
-Keyboard applies system-wide IME state for the owner profile. KOReader owns
-shared-storage payloads, not the APK. Thunderbird generates an import file,
-not private app data. Existing device identity and privilege gates remain in
-the deployment scripts. Module placement alone does not grant root access.
-
-The deploy scripts take the device identity, managed paths and KernelSU
-declarations from these options, so another device sets values rather than
-editing the scripts.
+- [Option reference](docs/OPTIONS.md)
+- [Module exports](modules/default.nix)
+- [License: HONCL-1.0](LICENSE)
