@@ -7077,16 +7077,130 @@ lazy attribute set of raw value
 
 
 
+## extensions\.thunderbird\.bwsProjectId
+
+
+
+Bitwarden Secrets Manager project UUID holding ` <secretPrefix><alias> ` app passwords (read via controller’s wrapped ` bws `)\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/thunderbird\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/thunderbird.nix)
+
+
+
+## extensions\.thunderbird\.identity
+
+
+
+Required Android getprop values checked before pushing credentials\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/thunderbird\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/thunderbird.nix)
+
+
+
+## extensions\.thunderbird\.passwordAliases
+
+
+
+Map from Thunderbird account name to secret alias suffix (defaults to the account name itself)\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  "1mitDivG" = "mitDivG";
+}
+```
+
+*Declared by:*
+ - [modules/thunderbird\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/thunderbird.nix)
+
+
+
 ## extensions\.thunderbird\.passwordSecret
 
 
 
-age-encrypted ` accountName=appPassword ` file for non-OAuth accounts\.
+Optional age-encrypted ` accountName=appPassword ` fallback file for non-OAuth accounts\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/thunderbird\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/thunderbird.nix)
+
+
+
+## extensions\.thunderbird\.secretPrefix
+
+
+
+Key prefix for app-password secrets inside ` bwsProjectId `\.
 
 
 
 *Type:*
 string
+
+
+
+*Default:*
+
+```nix
+"MAIL_"
+```
 
 *Declared by:*
  - [modules/thunderbird\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/thunderbird.nix)
@@ -7097,7 +7211,7 @@ string
 
 
 
-Seed for stable per-account UUIDs\. Changing it duplicates accounts on re-import\.
+Seed for deterministic per-account UUIDs\. Note: re-importing in Thunderbird Android creates duplicates with a fresh UUID and ’ (1)’ suffix\.
 
 
 
@@ -7525,8 +7639,6 @@ string
 
 ## extensions\.xgesture\.gestures\.\*\.handleId
 
-
-
 Trigger handle ID on ` side `\.
 
 
@@ -7612,6 +7724,8 @@ one of “left”, “right”, “bottom”, “top”
 
 
 ## extensions\.xgesture\.gestures\.\*\.trigger
+
+
 
 Trigger type name (e\.g\. ` short_swipe_in `, ` long_swipe_in `, ` short_single_tap `) or integer ID\.
 
