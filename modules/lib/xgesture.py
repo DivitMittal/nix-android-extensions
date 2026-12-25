@@ -457,12 +457,10 @@ def _same_set_key(current_bytes, key, wanted):
     return False
 
 
-def reconcile(device, manifest, apply):
+def pending_changes(device, manifest):
+    """Return (datastore keys, merged datastore, [(store, path, keys, merged XML)]) still to write."""
     package = manifest["package"]
-    prefs.require_package(device, package)
-
-    ds_path = datastore_path(manifest)
-    ds_raw = read_datastore(device, ds_path)
+    ds_raw = read_datastore(device, datastore_path(manifest))
     ds_updates = build_datastore_updates(ds_raw, manifest)
     # Ignore pure ordering differences on set-valued DataStore keys.
     effective_ds_updates = {
@@ -481,11 +479,16 @@ def reconcile(device, manifest, apply):
 
     for store_name, raw_values in sorted(all_stores.items()):
         path = f"/data/data/{package}/shared_prefs/{store_name}.xml"
-        current = prefs.read(device, path)
-        values = _normalize_store_values(raw_values)
-        changed, merged = prefs.merge(current, values)
+        changed, merged = prefs.merge(prefs.read(device, path), _normalize_store_values(raw_values))
         if changed:
             xml_plans.append((store_name, path, changed, merged))
+    return ds_changed, ds_merged, xml_plans
+
+
+def reconcile(device, manifest, apply):
+    package = manifest["package"]
+    prefs.require_package(device, package)
+    ds_changed, _, xml_plans = pending_changes(device, manifest)
 
     if not ds_changed and not xml_plans:
         print(f"XGesture ({package}): match")
@@ -498,26 +501,25 @@ def reconcile(device, manifest, apply):
     if not apply:
         return 3
 
-    deploy.root_shell(device, "am", "force-stop", "--user", "0", package)
+    # Force-stopping drops XGesture's accessibility service, so note it first.
+    services = [s for s in prefs.accessibility_services(device) if s.startswith(f"{package}/")]
     uid = prefs.app_uid(device, package)
+    deploy.root_shell(device, "am", "force-stop", "--user", "0", package)
 
-    if ds_changed:
-        ds_raw = read_datastore(device, ds_path)
-        ds_updates = build_datastore_updates(ds_raw, manifest)
-        effective_ds_updates = {
-            k: v for k, v in ds_updates.items() if not _same_set_key(ds_raw, k, v)
-        }
-        ds_changed_now, ds_merged = datastore.merge(ds_raw, effective_ds_updates)
-        if ds_changed_now:
-            prefs.push(device, ds_path, ds_merged, uid, mode="600", dir_mode="700")
+    # XGesture's Vector module binds its bridge service from system_server, which starts the
+    # app again right after a force-stop, so the write has to end with another one.
+    ds_changed, ds_merged, xml_plans = pending_changes(device, manifest)
+    files = [(datastore_path(manifest), ds_merged, "600", "700")] if ds_changed else []
+    files += [(path, prefs.serialize(merged), "660", "771") for _, path, _, merged in xml_plans]
+    prefs.write_while_stopped(device, package, files, uid)
+    if services:
+        prefs.restore_accessibility(device, package, services)
 
-    for store_name, path, _, _ in xml_plans:
-        current = prefs.read(device, path)
-        values = _normalize_store_values(all_stores[store_name])
-        changed_now, merged = prefs.merge(current, values)
-        if changed_now:
-            prefs.push(device, path, prefs.serialize(merged), uid)
-
+    ds_changed, _, xml_plans = pending_changes(device, manifest)
+    if ds_changed or xml_plans:
+        left = ds_changed + [f"{store_name}.xml" for store_name, _, _, _ in xml_plans]
+        raise RuntimeError(f"{', '.join(left)} did not match after XGesture restarted")
+    print(f"XGesture ({package}): applied and restarted")
     return 0
 
 

@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 import hashlib
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import time
@@ -146,6 +147,79 @@ def push(device, path, data, owner, mode="660", dir_mode="771", expected_sha256=
         staged.unlink()
         if directory is not None:
             device.shell("rm", "-rf", directory)
+
+
+def write_while_stopped(device, package, files, owner):
+    """Install `files` and leave no process of `package` that started before the write.
+
+    Some apps are back within milliseconds of `am force-stop` because the system or an
+    Xposed module binds one of their services. Such a process has already cached the old
+    file, and its next save would put it back. So everything is staged first, and one
+    root script then stops the app, copies the files and stops the app again. Whatever
+    starts next reads the new files.
+
+    `files` holds `(path, data, mode, dir_mode)` tuples.
+    """
+    stop = shlex.join(["am", "force-stop", "--user", "0", package])
+    script = ["set -e", stop]
+    directory = device.shell("mktemp", "-d", "/data/local/tmp/android-ext.XXXXXXXX")
+    try:
+        with tempfile.TemporaryDirectory() as local:
+            for index, (path, data, mode, dir_mode) in enumerate(files):
+                staged = Path(local) / str(index)
+                staged.write_bytes(data)
+                device.adb("push", str(staged), f"{directory}/{index}")
+                target, parent = shlex.quote(path), shlex.quote(str(Path(path).parent))
+                script += [
+                    f"if [ ! -d {parent} ]; then mkdir -p {parent}; "
+                    f"chown {owner}:{owner} {parent}; chmod {dir_mode} {parent}; fi",
+                    f"cp {directory}/{index} {target}",
+                    f"chown {owner}:{owner} {target}",
+                    f"chmod {mode} {target}",
+                    f"restorecon -R {parent}",
+                ]
+        deploy.root_shell(device, "sh", "-c", "\n".join([*script, stop]))
+    finally:
+        device.shell("rm", "-rf", directory)
+
+
+def normalize_component(component):
+    """Expand `pkg/.Cls` to `pkg/pkg.Cls`; Android writes both forms."""
+    package, _, name = component.partition("/")
+    return f"{package}/{package}{name}" if name.startswith(".") else component
+
+
+def accessibility_services(device):
+    raw = deploy.root_shell(device, "settings", "get", "secure", "enabled_accessibility_services")
+    return [] if raw == "null" else [entry for entry in raw.split(":") if entry]
+
+
+def restore_accessibility(device, package, wanted, grace=5, timeout=30):
+    """Wait until `package` runs with its `wanted` accessibility services enabled.
+
+    Android drops a force-stopped app from the enabled services. Apps with a keep-alive
+    option add themselves back, so they get `grace` seconds before the missing entries
+    are appended here. Entries of other apps are written back as they were read.
+    """
+    settled = 0
+    for second in range(timeout):
+        time.sleep(1)
+        enabled = accessibility_services(device)
+        present = {normalize_component(entry) for entry in enabled}
+        missing = [entry for entry in wanted if normalize_component(entry) not in present]
+        if missing and second >= grace:
+            deploy.root_shell(
+                device, "settings", "put", "secure", "enabled_accessibility_services", ":".join(enabled + missing)
+            )
+            deploy.root_shell(device, "settings", "put", "secure", "accessibility_enabled", "1")
+        try:
+            running = bool(deploy.root_shell(device, "pidof", package))
+        except subprocess.CalledProcessError:
+            running = False
+        settled = settled + 1 if running and not missing else 0
+        if settled == 3:
+            return
+    raise RuntimeError(f"{package} did not come back with its accessibility service; enable it in Settings")
 
 
 @contextmanager
