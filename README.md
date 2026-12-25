@@ -19,153 +19,76 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-Exported as `androidModules.{default,all,enforcedoze,extensions,kernelsu,keyboard,koreader,magisk,managed-config,morphe,nexfusion,rexpocket,sounds,syncthing,thunderbird,titanium,vector}`.
-These are ordinary Nix modules imported into `nix-android.lib.mkDevice`, not
-flake-parts modules. `default` imports all of them. Selective imports must also
-include `androidModules.extensions`. The full option reference is
-[docs/OPTIONS.md](docs/OPTIONS.md), generated from the declarations.
+## Scope
 
-Python reconcilers live in `modules/lib/` (`prefs.py` holds the shared
-SharedPreferences/root push helpers; tests are `test_*.py`).
-`config.extensions.shared.{keyboard,lib}` gives a device's own tools the same
-helpers for `PYTHONPATH`.
+[nix-android](https://github.com/devindudeman/nix-android) converges what an
+unprivileged `adb shell` can reach. These modules extend the same option tree to
+state with no management API: private app stores, root-manager policy, hook
+frameworks and media-indexed storage. 20 modules over a shared base, 172 device-free tests.
 
-## Usage
+| Domain | Coverage |
+| --- | --- |
+| Root management | [KernelSU](https://github.com/tiann/KernelSU) and [Magisk](https://github.com/topjohnwu/Magisk) behind one reconciler: modules, grants, policy |
+| Hook framework | [Vector (LSPosed)](https://github.com/JingMatrix/Vector) module preferences |
+| Application patching | [Morphe](https://github.com/MorpheApp/morphe-desktop) and [NexFusion](https://github.com/a092devs/NexFusion), systemless on rooted devices |
+| Enterprise restrictions | Managed app configuration |
+| Preference stores | SharedPreferences and [Proto DataStore](https://developer.android.com/topic/libraries/architecture/datastore), across launcher, gesture, power, notification and audio-DSP apps |
+| Shared storage | [KOReader](https://github.com/koreader/koreader), keyboard layouts, notification sounds |
+| Synchronisation and mail | [Syncthing](https://github.com/researchxxl/syncthing-android) topology, [Thunderbird](https://github.com/thunderbird/thunderbird-android) account import |
+| Browser | Extension declarations for [Titanium](https://github.com/jqssun/android-titanium-browser) |
 
-```nix
-{
-  inputs.nix-android-extensions = {
-    url = "github:DivitMittal/nix-android-extensions";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
+## Model
 
-  outputs = {nix-android, nix-android-extensions, nixpkgs, ...}: {
-    androidConfigurations.phone = nix-android.lib.mkDevice {
-      system = "x86_64-linux";
-      modules = [
-        nix-android-extensions.androidModules.default
-        ./phone.nix
-        # The extensions build controller-side tools, so they need pkgs.
-        {_module.args.pkgs = nixpkgs.legacyPackages.x86_64-linux;}
-      ];
-      lockFile = ./apps.lock.json;
-    };
-  };
-}
+```mermaid
+flowchart LR
+  opts["typed options"] --> eval["device evaluation"]
+  eval --> guard{"cross-module<br/>guards"}
+  guard -- "conflict" --> stop["evaluation fails"]
+  guard --> tool["reconciler + manifest<br/>store path"]
+  tool --> plan["plan"] & apply["apply"]
+  dev[("device")] -- "observe" --> plan
+  apply -- "converge" --> dev
 ```
 
-Lift `config.extensions.packages` and `config.extensions.checks` into the
-flake's per-system `packages` and `checks` to get `nix run .#<prefix>-keyboard`
-and the device-free tests in `nix flake check`.
-[examples/device.nix](examples/device.nix) is the device CI builds.
+Evaluation and builds never contact a device. Reconcilers run on the controller,
+apart from the upstream convergence engine, and no management agent is installed.
 
-## Layout
+## Ownership
 
-- `modules/`: typed options, builders and shared deployment code.
-- `modules/{keyboard,koreader,kernelsu,lib}/`: the Python reconcilers and their tests.
-- `examples/device.nix`: every extension that needs no private fixtures, built in CI.
-- `flake/`: devshell, formatters, checks, option docs and CI (rendered by actions.nix).
+| Semantics | Domain | Undeclared state |
+| --- | --- | --- |
+| Partial merge | App preferences, Vector settings, Syncthing peers and folders | Preserved |
+| Exact set | Root grants, update detachment, removed packages | Revoked |
+| Exact document | Managed app restrictions | Replaced per listed package |
+| One-shot import | Mail accounts | Outside control after import |
 
-## Development
+`null` means unmanaged and an empty value means cleared.
 
-`nix develop` (or direnv) enters the devshell. `update-docs` regenerates
-`docs/OPTIONS.md`; the `options-doc` check fails while it is stale.
+## Invariants
 
-```sh
-nix build .#checks.x86_64-linux.python-tests   # every reconciler's unit tests
-nix build .#checks.x86_64-linux.example-device # the example device's tools and checks
-nix run .#render-workflows                     # rewrite .github/workflows from flake/actions
-```
+- **Exclusivity at evaluation.** One root manager per device and one patcher per application, with patch targets checked against hook scope.
+- **Identity before mutation.** The root reconciler refuses to run without a declared device identity.
+- **Content-addressed root payloads**, verified again after transfer.
+- **Lossless merges.** Unknown fields in binary preference stores survive unchanged.
+- **Signature preservation.** Systemless patches leave the installed package and its data intact.
+- **Transport self-preservation.** Policy can never revoke the shell the tooling runs through.
+- **Distinct pending state**, separate from success and failure.
+- **Secrets by placeholder**, resolved at run time and removed from the device after use.
 
-## Examples
+## Assurance
 
-```nix
-extensions.koreader = {
-  enable = true;
-  source = ./koreader; # sources.json, payload/, test_config.lua
-  plugins = ["koassistant" "fastreader"];
-};
-extensions.keyboard = {
-  enable = true;
-  driver = ./keyboard; # identity-aware keyboard.py and tests
-};
-```
+CI builds an example device with every module enabled, once per root manager, and
+asserts that conflicting combinations fail to evaluate. The option reference is
+generated and checked for staleness.
 
-`extensions.identity` holds the `getprop` values every reconciler checks before
-it touches the phone (each module's own `identity` option defaults to it):
+## Constraints
 
-```nix
-extensions.identity = {
-  "ro.product.model" = "CPH2767";
-  "ro.product.device" = "OP612DL1";
-};
-```
+- Preference formats are private to their apps, so some modules are pinned to a known version.
+- Application is sequential and not transactional.
+- Some state needs a reboot or an app restart to take effect.
+- Only the owner profile is managed.
 
-`extensions.koreader.managed` lists the shared-storage paths the deployer owns
-(default: every payload file, each plugin directory and the manifest), and
-`extraBackups` adds device-specific settings files to back up before deploy.
+## References
 
-`extensions.kernelsu` builds `<prefix>-ksu`, the KernelSU reconciler
-(`kernelsu/ksu.py`). The host only sets values; each option left `null` skips
-that reconciler:
-
-```nix
-extensions.kernelsu = {
-  enable = true;
-  modules.zygisk_detach = {url = "..."; sha256 = "..."; order = 50;};
-  modules.my_module.archive = ./my-module.zip; # local build
-  modules.old_module.absent = true;            # uninstall
-  rootGrants = import ./root.nix;
-  detach = import ./zygisk-detach.nix;          # also Aurora's blacklist
-  # shellscaled, hiding, duckusb, hma, appNuker, appNukerWhiteouts, vectorScopes, uninstall, disable
-};
-```
-
-`<prefix>-ksu --only MODULE_ID apply` reconciles a single declared module.
-
-`extensions.magisk` is the same reconciler for a Magisk device, built as
-`<prefix>-magisk` (`ksu.py --backend magisk`). It takes the same options minus
-the KernelSU-only `rootGrants` and `hiding`. Modules install with
-`magisk --install-module`, and enable, disable and uninstall through Magisk's
-`disable`/`remove` flag files; reboot to activate. A device enables one of the
-two.
-
-```nix
-extensions.magisk = {
-  enable = true;
-  modules.my_module.archive = ./my-module.zip;
-};
-```
-
-Each tool is named `<prefix>-<tool>`, where `extensions.prefix` defaults to the
-lowercased device name. On a device named M1, `m1-koreader-deploy` supplies the
-pinned bundle automatically:
-
-```sh
-nix run .#m1-koreader-deploy -- --serial SERIAL         # review only
-nix run .#m1-koreader-deploy -- --serial SERIAL --apply # back up and deploy
-nix run .#m1-keyboard -- --serial SERIAL plan
-nix run .#m1-keyboard -- --serial SERIAL apply
-nix run .#m1-rexpocket -- --serial SERIAL plan       # Rex hosts + prefs
-nix run .#m1-rexpocket -- --serial SERIAL apply
-nix run .#m1-syncthing -- --serial SERIAL plan        # keys, peers, folders, prefs
-nix run .#m1-syncthing -- --serial SERIAL apply --pair-local L1
-nix run .#m1-titanium -- --serial SERIAL apply        # Titanium extension declarations
-nix run .#m1-titanium -- --serial SERIAL verify       # check installed state after launching
-nix run .#m1-thunderbird -- SERIAL                     # interactive import
-```
-
-Deployment remains explicit and separate from `android-rebuild switch`.
-Evaluating or building modules never contacts or changes a phone. Root-only
-operations and interactive Thunderbird import are deliberately not automatic
-post-switch hooks. Upstream's manifest and convergence engine are unchanged.
-The extension layer runs on the controller, not as an on-device service.
-
-Keyboard applies system-wide IME state for the owner profile. KOReader owns
-shared-storage payloads, not the APK. Thunderbird generates an import file,
-not private app data. Existing device identity and privilege gates remain in
-the deployment scripts. Module placement alone does not grant root access.
-
-The deploy scripts take the device identity, managed paths and KernelSU
-declarations from these options, so another device sets values rather than
-editing the scripts.
+- [Option reference](docs/OPTIONS.md)
+- [License: HONCL-1.0](LICENSE)
