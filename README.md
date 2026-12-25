@@ -28,14 +28,14 @@ frameworks and media-indexed storage. 20 modules over a shared base, 172 device-
 
 | Domain | Coverage |
 | --- | --- |
-| Root management | KernelSU and Magisk behind one reconciler: modules, grants, policy |
-| Hook framework | Vector (LSPosed) module preferences |
-| Application patching | Morphe and NexFusion, systemless on rooted devices |
+| Root management | [KernelSU](https://github.com/tiann/KernelSU) and [Magisk](https://github.com/topjohnwu/Magisk) behind one reconciler: modules, grants, policy |
+| Hook framework | [Vector (LSPosed)](https://github.com/JingMatrix/Vector) module preferences |
+| Application patching | [Morphe](https://github.com/MorpheApp/morphe-desktop) and [NexFusion](https://github.com/a092devs/NexFusion), systemless on rooted devices |
 | Enterprise restrictions | Managed app configuration |
-| Preference stores | SharedPreferences and Proto DataStore, across launcher, gesture, power, notification and audio-DSP apps |
-| Shared storage | KOReader, keyboard layouts, notification sounds |
-| Synchronisation and mail | Syncthing topology, Thunderbird account import |
-| Browser | Extension declarations for Titanium |
+| Preference stores | SharedPreferences and [Proto DataStore](https://developer.android.com/topic/libraries/architecture/datastore), across launcher, gesture, power, notification and audio-DSP apps |
+| Shared storage | [KOReader](https://github.com/koreader/koreader), keyboard layouts, notification sounds |
+| Synchronisation and mail | [Syncthing](https://github.com/researchxxl/syncthing-android) topology, [Thunderbird](https://github.com/thunderbird/thunderbird-android) account import |
+| Browser | Extension declarations for [Titanium](https://github.com/jqssun/android-titanium-browser) |
 
 ## Model
 
