@@ -19,85 +19,76 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-## Problem
+## Scope
 
 [nix-android](https://github.com/devindudeman/nix-android) converges what an
-unprivileged `adb shell` can reach: apps, settings, permissions. The rest of a
-phone's configuration sits in stores with no management API, such as private app
-data, Vector's preference database, root-manager policy and files indexed by
-MediaStore.
+unprivileged `adb shell` can reach. These modules extend the same option tree to
+state with no management API: private app stores, root-manager policy, hook
+frameworks and media-indexed storage. 20 modules over a shared base, 172 device-free tests.
 
-These modules extend the device's option tree to cover that state. Each one
-contributes a controller-side tool built with its manifest, and tests that run
-without a phone. No management agent runs on the device, although a few modules
-leave a boot script that reapplies state Android does not keep.
+| Domain | Coverage |
+| --- | --- |
+| Root management | KernelSU and Magisk behind one reconciler: modules, grants, policy |
+| Hook framework | Vector (LSPosed) module preferences |
+| Application patching | Morphe and NexFusion, systemless on rooted devices |
+| Enterprise restrictions | Managed app configuration |
+| Preference stores | SharedPreferences and Proto DataStore, across launcher, gesture, power, notification and audio-DSP apps |
+| Shared storage | KOReader, keyboard layouts, notification sounds |
+| Synchronisation and mail | Syncthing topology, Thunderbird account import |
+| Browser | Extension declarations for Titanium |
 
-## Architecture
+## Model
 
 ```mermaid
 flowchart LR
-  opts["extensions.*<br/>typed options"] --> eval["mkDevice<br/>evaluation"]
+  opts["typed options"] --> eval["device evaluation"]
   eval --> guard{"cross-module<br/>guards"}
-  guard -- conflict --> stop["evaluation fails"]
-  guard -- ok --> tool["reconciler + manifest<br/>in the Nix store"]
-  tool --> plan["plan"]
-  tool --> apply["apply"]
-  dev[("device state")] -- "read over ADB" --> plan
-  apply -- "write" --> dev
+  guard -- "conflict" --> stop["evaluation fails"]
+  guard --> tool["reconciler + manifest<br/>store path"]
+  tool --> plan["plan"] & apply["apply"]
+  dev[("device")] -- "observe" --> plan
+  apply -- "converge" --> dev
 ```
 
-Evaluating or building a device never contacts it. Extension tools run
-separately from the upstream convergence engine, whose manifest is unchanged.
+Evaluation and builds never contact a device. Reconcilers run on the controller,
+apart from the upstream convergence engine, and no management agent is installed.
 
 ## Ownership
 
-An Android app rewrites its own configuration, so replacing a whole file would
-discard state the user or the app created. Each module defines how much it owns:
-
-| Semantics | Applied to | Undeclared state |
+| Semantics | Domain | Undeclared state |
 | --- | --- | --- |
-| Merge | App preferences, Vector module settings, Syncthing peers and folders | Kept |
-| Exact set | KernelSU root grants, update-detach list, packages removed by App Nuker | Removed |
-| Exact file | Managed app restrictions | Replaced for a listed package, untouched otherwise |
-| Import | Thunderbird accounts | Outside the module's control after import |
+| Partial merge | App preferences, Vector settings, Syncthing peers and folders | Preserved |
+| Exact set | Root grants, update detachment, removed packages | Revoked |
+| Exact document | Managed app restrictions | Replaced per listed package |
+| One-shot import | Mail accounts | Outside control after import |
 
-For optional root-manager settings, `null` means unmanaged and an empty value
-means cleared. Root grants never revoke the ADB shell, because the tooling runs
-through it.
+`null` means unmanaged and an empty value means cleared.
 
 ## Invariants
 
-- **Conflicts fail at evaluation.** A device has one root manager. An app cannot be patched by both Morphe and NexFusion, and where Vector scopes are declared, a NexFusion target must be within its scope.
-- **The device is identified first.** Reconcilers that take an identity compare the declared `getprop` values before changing anything. The root-manager reconciler refuses to run without one.
-- **Root module archives are pinned by hash.** The digest is checked again after transfer, and the archive's own id must match its declaration.
-- **Pending is distinct from failure.** The root-manager reconciler, among others, exits with `3` when a plan finds changes.
-- **Several reconcilers read their writes back**, and treat a mismatch as an error.
+- **Exclusivity at evaluation.** One root manager per device and one patcher per application, with patch targets checked against hook scope.
+- **Identity before mutation.** The root reconciler refuses to run without a declared device identity.
+- **Content-addressed root payloads**, verified again after transfer.
+- **Lossless merges.** Unknown fields in binary preference stores survive unchanged.
+- **Signature preservation.** Systemless patches leave the installed package and its data intact.
+- **Transport self-preservation.** Policy can never revoke the shell the tooling runs through.
+- **Distinct pending state**, separate from success and failure.
+- **Secrets by placeholder**, resolved at run time and removed from the device after use.
 
-## Design notes
+## Assurance
 
-- **Install receipts live outside module directories.** Zygisk Next treats an unexpected file in its directory as corruption, so digests are recorded elsewhere.
-- **DataStore files are merged at the wire level.** Entries that are not declared are copied as raw bytes, including field types this code does not know, so app state survives a format it has not seen.
-- **A launcher is disabled while its preferences change.** Android restarts the active home app immediately after a force-stop, and it would write its stale copy over the change.
-- **On rooted devices, Morphe patches are bind-mounted over the stock APK.** The installed app keeps its original signature. The mount requires the exact stock version the patch was built against, and is recreated at boot because install paths change. Without root, the app is signed with another key, so replacing the stock app is opt-in: it loses that app's data.
-- **KernelSU and Magisk share one reconciler** with two backends. Settings that exist only in KernelSU are absent from the Magisk options instead of being ignored.
-- **Mail passwords are injected at run time.** The store copy holds placeholders, and the completed import file is deleted from the phone after use.
+CI builds an example device with every module enabled, once per root manager, and
+asserts that conflicting combinations fail to evaluate. The option reference is
+generated and checked for staleness.
 
-## Verification
+## Constraints
 
-Reconcilers have unit tests that use no device. CI builds an example device with
-every module imported, once for each root manager, and asserts that conflicting
-combinations fail to evaluate. The option reference is generated from the
-declarations and checked for staleness.
-
-## Limits
-
-- Preference stores are private formats. A module can break when its app changes, so some are pinned to a known version.
-- Changes are applied in sequence and are not transactional. A failure leaves earlier changes in place.
-- Some changes take effect only after a reboot or an app restart.
-- Per-user state is managed for the owner profile only.
+- Preference formats are private to their apps, so some modules are pinned to a known version.
+- Application is sequential and not transactional.
+- Some state needs a reboot or an app restart to take effect.
+- Only the owner profile is managed.
 
 ## References
 
 - [Option reference](docs/OPTIONS.md)
-- [Module exports](modules/default.nix)
 - [License: HONCL-1.0](LICENSE)
