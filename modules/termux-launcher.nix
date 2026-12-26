@@ -17,7 +17,7 @@
   shared = ./lib;
   keyboardShared = ./keyboard;
   manifest = pkgs.writeText "${prefix}-launcher.json" (builtins.toJSON {
-    inherit (cfg) package activity stores;
+    inherit (cfg) package activity stores folders dock;
     pinnedItems =
       if cfg.pinnedItems == null
       then null
@@ -59,7 +59,49 @@ in {
       default = null;
       description = ''
         Optional path to a JSON file reconciled against `main.app_launcher_pinned_items_v2`.
+        This replaces every folder and dock app on the phone; use `folders` and `dock` to
+        own only some of them.
         Refresh from the phone with `<prefix>-launcher --serial SERIAL dump-pinned`.
+      '';
+    };
+    folders = mkOption {
+      type = types.nullOr (types.attrsOf (types.submodule ({name, ...}: {
+        options = {
+          title = mkOption {
+            type = types.str;
+            default = name;
+            description = "Name shown under the folder.";
+          };
+          apps = mkOption {
+            type = types.listOf types.str;
+            description = ''
+              2 to 36 apps in order, as `package` (each launcher icon of that app) or
+              `package/activity` (one icon). Apps without an icon on the phone are skipped.
+            '';
+          };
+        };
+      })));
+      default = null;
+      example = {
+        chat = {
+          title = "Chat";
+          apps = ["chat.simplex.app" "org.telegram.messenger.web"];
+        };
+      };
+      description = ''
+        App folders this config owns, stored on the phone with the id `nix-<name>`. Folders
+        made on the phone are kept. An app listed here is taken out of them, and an app
+        dropped from here goes back to the drawer. The folder's size, tint and place stay as
+        set on the phone. `null` leaves all folders alone; `{}` removes the owned ones.
+      '';
+    };
+    dock = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["com.termux.launcher.nix" "launcher:entry/terminal"];
+      description = ''
+        Apps that must be on the dock, written as in `folders.<name>.apps`. Missing ones are
+        added at the end; the order and the rest of the dock stay as set on the phone.
       '';
     };
     identity = mkOption {

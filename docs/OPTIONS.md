@@ -6457,6 +6457,134 @@ string
 
 
 
+## extensions\.termux-launcher\.dock
+
+
+
+Apps that must be on the dock, written as in ` folders.<name>.apps `\. Missing ones are
+added at the end; the order and the rest of the dock stay as set on the phone\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+
+
+*Example:*
+
+```nix
+[
+  "com.termux.launcher.nix"
+  "launcher:entry/terminal"
+]
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
+## extensions\.termux-launcher\.folders
+
+
+
+App folders this config owns, stored on the phone with the id ` nix-<name> `\. Folders
+made on the phone are kept\. An app listed here is taken out of them, and an app
+dropped from here goes back to the drawer\. The folder’s size, tint and place stay as
+set on the phone\. ` null ` leaves all folders alone; ` {} ` removes the owned ones\.
+
+
+
+*Type:*
+null or (attribute set of (submodule))
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+{
+  chat = {
+    apps = [
+      "chat.simplex.app"
+      "org.telegram.messenger.web"
+    ];
+    title = "Chat";
+  };
+}
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
+## extensions\.termux-launcher\.folders\.\<name>\.apps
+
+
+
+2 to 36 apps in order, as ` package ` (each launcher icon of that app) or
+` package/activity ` (one icon)\. Apps without an icon on the phone are skipped\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
+## extensions\.termux-launcher\.folders\.\<name>\.title
+
+
+
+Name shown under the folder\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"‹name›"
+```
+
+*Declared by:*
+ - [modules/termux-launcher\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/termux-launcher.nix)
+
+
+
 ## extensions\.termux-launcher\.identity
 
 
@@ -6486,6 +6614,8 @@ config.extensions.identity
 
 
 Optional path to a JSON file reconciled against ` main.app_launcher_pinned_items_v2 `\.
+This replaces every folder and dock app on the phone; use ` folders ` and ` dock ` to
+own only some of them\.
 Refresh from the phone with ` <prefix>-launcher --serial SERIAL dump-pinned `\.
 
 
@@ -7430,8 +7560,6 @@ null
 
 ## extensions\.xgesture\.triggers\.bottom\.\<name>\.alignOppositeGestures
 
-
-
 Share gesture bindings with the opposite edge handle\.
 
 
@@ -7501,6 +7629,8 @@ null
 
 
 ## extensions\.xgesture\.triggers\.bottom\.\<name>\.heightFraction
+
+
 
 Length fraction along the edge (0\.0 to 1\.0)\.
 

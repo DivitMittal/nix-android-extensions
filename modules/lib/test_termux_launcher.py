@@ -102,8 +102,132 @@ class TermuxLauncherTests(unittest.TestCase):
                     "activity": "com.termux.app.TermuxActivity",
                     "stores": {"main": {tl.PINNED_KEY: "{}"}},
                     "pinnedItems": {"schemaVersion": 5, "items": [], "folders": []},
+                    "folders": None,
+                    "dock": [],
                 }
             )
+
+
+def app(name, **extra):
+    return {"packageName": f"org.{name}", "activityName": f"org.{name}.Main", **extra}
+
+
+def folder(fid, *apps, **extra):
+    return {"id": fid, "title": "Folder", **tl.FOLDER_LOOK, **extra, "apps": list(apps)}
+
+
+def ref(fid):
+    return {"type": "folderRef", "folderId": fid}
+
+
+def pinned(items=(), folders=()):
+    return {"schemaVersion": 5, "items": list(items), "folders": list(folders), "appIconOverrides": [{"x": 1}]}
+
+
+ICONS = {f"org.{name}": [f"org.{name}.Main"] for name in "abcdefgh"}
+CHAT = {"chat": {"title": "Chat", "apps": ["org.a", "org.b"]}}
+
+
+def merge(current, folders=CHAT, dock=(), icons=ICONS):
+    return tl.merge_pinned(current, {"folders": folders, "dock": list(dock)}, icons)
+
+
+class OwnedFolderTests(unittest.TestCase):
+    def test_creates_owned_folder_and_keeps_the_rest(self):
+        mine = folder("uuid-1", app("c"), app("d"), title="Mine", drawerAnchor="", tintColor=7)
+        dock = [{"type": "app", **app("e")}, ref("uuid-1")]
+        merged = merge(pinned(dock, [mine]))
+        self.assertEqual(merged["items"], dock)
+        self.assertEqual(merged["folders"][0], mine)
+        self.assertEqual(merged["folders"][1], folder("nix-chat", app("a"), app("b"), title="Chat"))
+        self.assertEqual(merged["appIconOverrides"], [{"x": 1}])
+        self.assertEqual(merge(merged), merged)
+
+    def test_declared_app_leaves_other_folders_with_its_icon(self):
+        icon = app("a", iconOverride={"drawableName": "i"})
+        merged = merge(pinned(folders=[folder("uuid-1", icon, app("c"), app("d"))]))
+        self.assertEqual(merged["folders"][0]["apps"], [app("c"), app("d")])
+        self.assertEqual(merged["folders"][1]["apps"], [icon, app("b")])
+
+    def test_other_folder_left_with_one_app_dissolves(self):
+        folders = [folder("uuid-1", app("a"), app("c")), folder("uuid-2", app("a"), app("b"))]
+        merged = merge(pinned([ref("uuid-2"), ref("uuid-1"), {"type": "app", **app("e")}], folders))
+        self.assertEqual([f["id"] for f in merged["folders"]], ["nix-chat"])
+        self.assertEqual(merged["items"], [{"type": "app", **app("c")}, {"type": "app", **app("e")}])
+
+    def test_owned_folder_is_exact_but_keeps_its_look_and_place(self):
+        owned = folder("nix-chat", app("b"), app("h"), title="Old", rows=4, drawerAnchor="")
+        other = folder("uuid-1", app("c"), app("d"))
+        merged = merge(pinned([ref("nix-chat")], [owned, other]))
+        self.assertEqual(
+            merged["folders"], [{**owned, "title": "Chat", "apps": [app("a"), app("b")]}, other]
+        )
+        self.assertEqual(merged["items"], [ref("nix-chat")])
+
+    def test_undeclared_owned_folder_goes(self):
+        current = pinned([ref("nix-old")], [folder("nix-old", app("c"), app("d")), folder("uuid-1", app("e"), app("f"))])
+        merged = merge(current, folders={})
+        self.assertEqual([f["id"] for f in merged["folders"]], ["uuid-1"])
+        self.assertEqual(merged["items"], [])
+        self.assertEqual(merge(current, folders=None), current)
+
+    def test_other_profile_copy_is_another_app(self):
+        clone = app("a", userId=999, userSerialNumber=999, clonedProfile=True)
+        mine = folder("uuid-1", clone, app("c"))
+        self.assertEqual(merge(pinned(folders=[mine]))["folders"][0], mine)
+
+    def test_apps_without_icon_are_skipped(self):
+        icons = {"org.a": ["org.a.Main", "org.a.Second"]}
+        merged = merge(pinned(), icons=icons)
+        self.assertEqual([a["activityName"] for a in merged["folders"][0]["apps"]], icons["org.a"])
+        icons = {"org.a": ["org.a.Main"]}
+        self.assertEqual(merge(pinned(), icons=icons)["folders"], [])
+        notes = tl.skipped({"folders": CHAT, "dock": []}, icons)
+        self.assertEqual(notes, ["org.b has no launcher icon", "folder 'chat' needs two apps"])
+
+    def test_dock_only_adds_missing_apps(self):
+        terminal = "launcher:entry/terminal"
+        current = pinned([{"type": "app", **app("c")}, {"type": "app", **app("a")}])
+        merged = merge(current, folders=None, dock=["org.a", terminal, "org.zz"])
+        self.assertEqual(merged["items"][:2], current["items"])
+        self.assertEqual(
+            merged["items"][2:], [{"type": "app", "packageName": "launcher:entry", "activityName": "terminal"}]
+        )
+
+    def test_unknown_or_broken_list_is_refused(self):
+        with self.assertRaises(ValueError):
+            merge({**pinned(), "schemaVersion": 6})
+        root = ET.Element("map")
+        ET.SubElement(root, "string", {"name": tl.PINNED_KEY}).text = "{broken"
+        stores = tl._effective_stores({"stores": {}, "pinnedItems": None, "folders": CHAT, "dock": []}, ICONS)
+        with self.assertRaises(ValueError):
+            tl.plan_store(root, stores["main"])
+
+    def test_plan_from_unset_list_then_no_drift(self):
+        stores = tl._effective_stores({"stores": {}, "pinnedItems": None, "folders": CHAT, "dock": []}, ICONS)
+        drift, merged = tl.plan_store(ET.Element("map"), stores["main"])
+        self.assertIn(f"{tl.PINNED_KEY}.folder[nix-chat]: new", drift)
+        self.assertEqual(tl.plan_store(merged, stores["main"])[0], [])
+
+    def test_parse_launchable(self):
+        out = "org.a/.Main\norg.a/org.other.Alias\norg.b/org.b.Main\n"
+        self.assertEqual(
+            tl.parse_launchable(out), {"org.a": ["org.a.Main", "org.other.Alias"], "org.b": ["org.b.Main"]}
+        )
+        with self.assertRaises(RuntimeError):
+            tl.parse_launchable("No activities found")
+
+    def test_check_manifest_rejects_bad_folders(self):
+        base = {"package": "org.x", "activity": "A", "stores": {}, "pinnedItems": None, "folders": None, "dock": []}
+        tl.check_manifest({**base, "folders": CHAT, "dock": ["launcher:entry/terminal"]})
+        for bad in (
+            {"folders": {"one": {"title": "One", "apps": ["org.a"]}}},
+            {"folders": {**CHAT, "more": {"title": "More", "apps": ["org.b/org.b.Main", "org.c"]}}},
+            {"folders": {"x": {"title": "X", "apps": ["org.a", "not a package"]}}},
+            {"folders": CHAT, "pinnedItems": pinned()},
+        ):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                tl.check_manifest({**base, **bad})
 
 
 if __name__ == "__main__":

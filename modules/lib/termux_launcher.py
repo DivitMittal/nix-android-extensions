@@ -12,10 +12,16 @@ Supported value forms in each store:
   - deep-merged JSON object: {"jsonMerge": <object>}
 
 An optional `pinnedItems` file is reconciled against `main.app_launcher_pinned_items_v2`
-using semantic JSON comparison and a readable folder/item diff on `plan`.
+using semantic JSON comparison and a readable folder/item diff on `plan`. It replaces
+the whole pinned list.
+
+`folders` and `dock` own only part of that list instead. Declared folders are stored
+under ids starting with `nix-`; everything else on the phone (other folders, dock order,
+icon overrides) is kept. An app named in a declared folder is taken out of the others.
 """
 
 import argparse
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -28,7 +34,15 @@ import prefs
 
 PACKAGE_NAME = re.compile(r"[A-Za-z]\w*(?:\.[A-Za-z_]\w*)+")
 STORE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
+APP_REF = re.compile(r"[\w.:]+(?:/[\w.$]+)?")
 PINNED_KEY = "app_launcher_pinned_items_v2"
+
+# Mirrors the launcher's LauncherConfigRepository and PinnedFolderItem. It dissolves a
+# folder of fewer than two apps on load and cuts one off after 36.
+PINNED_SCHEMA = 5
+FOLDER_APPS = range(2, 37)
+FOLDER_LOOK = {"rows": 3, "columns": 3, "tintOverrideEnabled": False, "tintColor": -14671840}
+OWNED_PREFIX = "nix-"
 
 # Stores `dump` reads; `main` aliases `<package>_preferences`.
 DUMP_STORES = ("main", "dock_layouts", "layouts", "termux_fonts", "termux_privileged_policy")
@@ -93,6 +107,10 @@ def _parse_json_node(node):
         return None
 
 
+def _folder_label(fid):
+    return fid if fid.startswith(OWNED_PREFIX) else fid[:8]
+
+
 def describe_pinned_diff(current_obj, desired_obj):
     """Human-readable summary of differences in `app_launcher_pinned_items_v2`."""
     if not isinstance(current_obj, dict) or not isinstance(desired_obj, dict):
@@ -110,6 +128,8 @@ def describe_pinned_diff(current_obj, desired_obj):
         lines.append(f"{PINNED_KEY}.folders: +{len(added_f)} folder(s)")
     if removed_f:
         lines.append(f"{PINNED_KEY}.folders: -{len(removed_f)} folder(s)")
+    lines += [f"{PINNED_KEY}.folder[{_folder_label(fid)}]: new" for fid in added_f if fid.startswith(OWNED_PREFIX)]
+    lines += [f"{PINNED_KEY}.folder[{_folder_label(fid)}]: gone" for fid in removed_f]
     for fid in sorted(set(cur_folders) & set(des_folders)):
         cf, df = cur_folders[fid], des_folders[fid]
         if cf == df:
@@ -125,10 +145,130 @@ def describe_pinned_diff(current_obj, desired_obj):
             parts.append("-" + ",".join(removed_a))
         if not parts:
             parts.append("metadata/order changed")
-        lines.append(f"{PINNED_KEY}.folder[{fid[:8]}]: {' '.join(parts)}")
+        lines.append(f"{PINNED_KEY}.folder[{_folder_label(fid)}]: {' '.join(parts)}")
     if not lines:
         lines.append(f"{PINNED_KEY}: top-level metadata changed")
     return lines
+
+
+# ------------------------------------------------------------------ owned folders
+
+def app_id(entry):
+    """The launcher's own identity for an app entry (AppRef.stableId)."""
+    base = f"{entry.get('packageName', '')}/{entry.get('activityName', '')}"
+    if entry.get("userId", -1) >= 0:
+        return f"{base}#user={entry['userId']}"
+    if entry.get("clonedProfile") and entry.get("userSerialNumber", -1) >= 0:
+        return f"{base}#userSerial={entry['userSerialNumber']}"
+    return base
+
+
+def resolve_app(ref, launchable):
+    """App ids of a declared ref: `package/activity` as is, `package` as each icon it has."""
+    if "/" in ref:
+        return [ref]
+    return [f"{ref}/{activity}" for activity in launchable.get(ref, [])]
+
+
+def resolve_folders(folders, launchable):
+    """{folder id: (title, app ids)} for the declared folders the launcher would keep."""
+    resolved = {}
+    for name, folder in folders.items():
+        ids = [i for ref in folder["apps"] for i in resolve_app(ref, launchable)]
+        if len(ids) >= FOLDER_APPS.stop:
+            raise ValueError(f"folder {name!r} has {len(ids)} icons, the launcher keeps {FOLDER_APPS.stop - 1}")
+        if len(ids) in FOLDER_APPS:
+            resolved[OWNED_PREFIX + name] = (folder["title"], ids)
+    return resolved
+
+
+def skipped(declared, launchable):
+    """What of the declared folders and dock this phone can't show."""
+    folders = declared["folders"] or {}
+    refs = [ref for folder in folders.values() for ref in folder["apps"]] + declared["dock"]
+    notes = [f"{ref} has no launcher icon" for ref in dict.fromkeys(refs) if not resolve_app(ref, launchable)]
+    kept = resolve_folders(folders, launchable)
+    return notes + [f"folder {name!r} needs two apps" for name in folders if OWNED_PREFIX + name not in kept]
+
+
+def merge_pinned(current, declared, launchable):
+    """`current` with the declared folders and dock apps set and everything else kept."""
+    merged = copy.deepcopy(current)
+    if merged.get("schemaVersion") != PINNED_SCHEMA:
+        raise ValueError(f"pinned items schema {merged.get('schemaVersion')!r} is not {PINNED_SCHEMA}")
+    items, folders = merged["items"], merged["folders"]
+
+    if declared["folders"] is not None:
+        wanted = resolve_folders(declared["folders"], launchable)
+        claimed = {i for _, ids in wanted.values() for i in ids}
+        entries = {app_id(app): app for folder in reversed(folders) for app in folder["apps"]}
+
+        def members(ids):
+            return [
+                entries.get(i) or dict(zip(("packageName", "activityName"), i.split("/", 1)))
+                for i in ids
+            ]
+
+        kept, dissolved = [], {}
+        for folder in folders:
+            fid = folder["id"]
+            if fid in wanted:
+                title, ids = wanted.pop(fid)
+                kept.append({**folder, "title": title, "apps": members(ids)})
+                continue
+            if fid.startswith(OWNED_PREFIX):
+                dissolved[fid] = []
+                continue
+            rest = [app for app in folder["apps"] if app_id(app) not in claimed]
+            if len(rest) == len(folder["apps"]) or len(rest) in FOLDER_APPS:
+                kept.append({**folder, "apps": rest})
+            else:
+                dissolved[fid] = rest
+        kept += [
+            {"id": fid, "title": title, **FOLDER_LOOK, "apps": members(ids)}
+            for fid, (title, ids) in wanted.items()
+        ]
+        folders[:] = kept
+        # As the launcher does it: the last app takes the place of its folder on the dock.
+        items[:] = [
+            new
+            for item in items
+            for new in (
+                [{"type": "app", **app} for app in dissolved[item["folderId"]]]
+                if item.get("type") == "folderRef" and item.get("folderId") in dissolved
+                else [item]
+            )
+        ]
+
+    docked = {app_id(item) for item in items if item.get("type") == "app"}
+    for ref in declared["dock"]:
+        ids = resolve_app(ref, launchable)
+        if ids and docked.isdisjoint(ids):
+            package, activity = ids[0].split("/", 1)
+            items.append({"type": "app", "packageName": package, "activityName": activity})
+    return merged
+
+
+def parse_launchable(output):
+    """{package: [activity]} from `cmd package query-activities --components`."""
+    apps = {}
+    for line in output.splitlines():
+        package, sep, activity = prefs.normalize_component(line.strip()).partition("/")
+        if sep and PACKAGE_NAME.fullmatch(package) and activity not in apps.setdefault(package, []):
+            apps[package].append(activity)
+    if not apps:
+        raise RuntimeError(f"no launcher icons found on the phone: {output[:200]!r}")
+    return apps
+
+
+def read_launchable(device):
+    """The same main-profile query the launcher fills its drawer from."""
+    return parse_launchable(
+        device.shell(
+            "cmd", "package", "query-activities", "--components", "--user", "0",
+            "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+        )
+    )
 
 
 def _resolve_value(key, raw, current_node):
@@ -144,6 +284,16 @@ def _resolve_value(key, raw, current_node):
             if key == PINNED_KEY:
                 return text, describe_pinned_diff(current_obj, desired_obj)
             return text, [f"{key}: {current_obj!r} -> {desired_obj!r}"]
+        if keys == {"pinnedMerge", "launchable"}:
+            text = (current_node.text or "") if current_node is not None else ""
+            # A list that can't be read must not be replaced: it holds the phone's own folders.
+            current_obj = json.loads(text) if text.strip() else {
+                "schemaVersion": PINNED_SCHEMA, "items": [], "folders": [], "appIconOverrides": [],
+            }
+            merged_obj = merge_pinned(current_obj, raw["pinnedMerge"], raw["launchable"])
+            if current_obj == merged_obj:
+                return None if current_node is None else text, []
+            return compact_json(merged_obj), describe_pinned_diff(current_obj, merged_obj)
         if keys == {"jsonMerge"}:
             patch = raw["jsonMerge"]
             current_obj = _parse_json_node(current_node)
@@ -197,7 +347,7 @@ def plan_store(root, declared):
 
 
 def check_manifest(manifest):
-    expected_keys = {"package", "activity", "stores", "pinnedItems"}
+    expected_keys = {"package", "activity", "stores", "pinnedItems", "folders", "dock"}
     if set(manifest) != expected_keys:
         raise ValueError(f"manifest keys differ: {sorted(manifest)}")
     if not PACKAGE_NAME.fullmatch(manifest["package"]):
@@ -236,12 +386,41 @@ def check_manifest(manifest):
             raise ValueError("pinnedItems must be a JSON object or null")
         if PINNED_KEY in manifest["stores"].get("main", {}):
             raise ValueError(f"do not set both pinnedItems and stores.main.{PINNED_KEY}")
+    if owns_pinned(manifest):
+        if pinned is not None or PINNED_KEY in manifest["stores"].get("main", {}):
+            raise ValueError(f"folders and dock can't be set beside pinnedItems or stores.main.{PINNED_KEY}")
+        check_apps(manifest["folders"] or {}, manifest["dock"])
 
 
-def _effective_stores(manifest):
+def owns_pinned(manifest):
+    return manifest["folders"] is not None or bool(manifest["dock"])
+
+
+def check_apps(folders, dock):
+    for ref in [ref for folder in folders.values() for ref in folder["apps"]] + dock:
+        if not APP_REF.fullmatch(ref):
+            raise ValueError(f"bad app {ref!r}, expected package or package/activity")
+    seen = {}
+    for name, folder in folders.items():
+        if len(folder["apps"]) not in FOLDER_APPS:
+            raise ValueError(f"folder {name!r} needs {FOLDER_APPS[0]} to {FOLDER_APPS[-1]} apps")
+        for ref in folder["apps"]:
+            package = ref.split("/")[0]
+            others = seen.setdefault(package, {})
+            if others and (ref in others or ref == package or package in others):
+                raise ValueError(f"{ref} is in folder {name!r} and in {next(iter(others.values()))!r}")
+            others[ref] = name
+
+
+def _effective_stores(manifest, launchable):
     stores = {name: dict(entries) for name, entries in manifest["stores"].items()}
     if manifest["pinnedItems"] is not None:
         stores.setdefault("main", {})[PINNED_KEY] = {"json": manifest["pinnedItems"]}
+    elif owns_pinned(manifest):
+        stores.setdefault("main", {})[PINNED_KEY] = {
+            "pinnedMerge": {"folders": manifest["folders"], "dock": manifest["dock"]},
+            "launchable": launchable,
+        }
     return stores
 
 
@@ -294,7 +473,12 @@ def dump_stores(store_roots, include_pinned=False):
 
 def reconcile(device, manifest, apply):
     package = manifest["package"]
-    stores = _effective_stores(manifest)
+    launchable = {}
+    if owns_pinned(manifest):
+        launchable = read_launchable(device)
+        for note in skipped(manifest, launchable):
+            print(f"note: {note}")
+    stores = _effective_stores(manifest, launchable)
     changes = {}
     for name, declared in stores.items():
         path = store_path(package, name)

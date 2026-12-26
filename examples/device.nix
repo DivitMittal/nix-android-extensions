@@ -68,6 +68,11 @@
           portrait."dress.status_bar" = false;
         };
       };
+      folders.chat = {
+        title = "Chat";
+        apps = ["chat.simplex.app" "org.telegram.messenger.web"];
+      };
+      dock = ["launcher:entry/terminal"];
     };
 
     titanium.extensions = ["nngceckbapebfimnlniiiahkandclblb"];
