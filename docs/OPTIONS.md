@@ -6497,22 +6497,22 @@ list of string
 
 
 
-App folders this config owns, stored on the phone with the id ` nix-<name> `\. Folders
-made on the phone are kept\. An app listed here is taken out of them, and an app
-dropped from here goes back to the drawer\. The folder’s size, tint and place stay as
-set on the phone\. ` null ` leaves all folders alone; ` {} ` removes the owned ones\.
+Launcher folders for apps this config names, stored on the phone with the id
+` nix-<name> `\. An app listed here is taken out of every other folder\. Everything
+else stays as set on the phone: other folders, apps added to these ones, their
+order, size and tint\. What is dropped from here stays where it is on the phone\.
 
 
 
 *Type:*
-null or (attribute set of (submodule))
+attribute set of (submodule)
 
 
 
 *Default:*
 
 ```nix
-null
+{ }
 ```
 
 
@@ -6540,8 +6540,9 @@ null
 
 
 
-2 to 36 apps in order, as ` package ` (each launcher icon of that app) or
+1 to 36 apps, as ` package ` (each launcher icon of that app) or
 ` package/activity ` (one icon)\. Apps without an icon on the phone are skipped\.
+The launcher only shows folders of two or more\.
 
 
 

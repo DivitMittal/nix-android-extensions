@@ -102,7 +102,7 @@ class TermuxLauncherTests(unittest.TestCase):
                     "activity": "com.termux.app.TermuxActivity",
                     "stores": {"main": {tl.PINNED_KEY: "{}"}},
                     "pinnedItems": {"schemaVersion": 5, "items": [], "folders": []},
-                    "folders": None,
+                    "folders": {},
                     "dock": [],
                 }
             )
@@ -155,21 +155,46 @@ class OwnedFolderTests(unittest.TestCase):
         self.assertEqual([f["id"] for f in merged["folders"]], ["nix-chat"])
         self.assertEqual(merged["items"], [{"type": "app", **app("c")}, {"type": "app", **app("e")}])
 
-    def test_owned_folder_is_exact_but_keeps_its_look_and_place(self):
+    def test_owned_folder_keeps_added_apps_order_look_and_place(self):
         owned = folder("nix-chat", app("b"), app("h"), title="Old", rows=4, drawerAnchor="")
         other = folder("uuid-1", app("c"), app("d"))
         merged = merge(pinned([ref("nix-chat")], [owned, other]))
         self.assertEqual(
-            merged["folders"], [{**owned, "title": "Chat", "apps": [app("a"), app("b")]}, other]
+            merged["folders"], [{**owned, "title": "Chat", "apps": [app("b"), app("h"), app("a")]}, other]
         )
         self.assertEqual(merged["items"], [ref("nix-chat")])
+        self.assertEqual(merge(merged), merged)
 
-    def test_undeclared_owned_folder_goes(self):
-        current = pinned([ref("nix-old")], [folder("nix-old", app("c"), app("d")), folder("uuid-1", app("e"), app("f"))])
-        merged = merge(current, folders={})
-        self.assertEqual([f["id"] for f in merged["folders"]], ["uuid-1"])
-        self.assertEqual(merged["items"], [])
-        self.assertEqual(merge(current, folders=None), current)
+    def test_app_moves_between_owned_folders_and_added_ones_stay(self):
+        both = {**CHAT, "more": {"title": "More", "apps": ["org.c", "org.d"]}}
+        current = merge(pinned(), folders=both)
+        current["folders"][1]["apps"].append(app("h"))
+        swapped = {
+            "chat": {"title": "Chat", "apps": ["org.a", "org.b", "org.c"]},
+            "more": {"title": "More", "apps": ["org.d"]},
+        }
+        merged = merge(current, folders=swapped)
+        self.assertEqual([f["apps"] for f in merged["folders"]], [[app("a"), app("b"), app("c")], [app("d"), app("h")]])
+
+    def test_dropped_folder_stays_but_gives_up_declared_apps(self):
+        current = pinned(folders=[folder("nix-old", app("c"), app("d"), app("a"))])
+        self.assertEqual(merge(current, folders={}), current)
+        self.assertEqual(merge(current)["folders"][0]["apps"], [app("c"), app("d")])
+        merged = pinned([ref("nix-old")], [folder("nix-old", app("a"), app("b"))])
+        self.assertEqual([f["id"] for f in merge(merged)["folders"]], ["nix-chat"])
+        self.assertEqual(merge(merged)["items"], [])
+
+    def test_single_app_joins_a_folder_but_makes_none(self):
+        one = {"gov": {"title": "Gov", "apps": ["org.a"]}}
+        loose = pinned(folders=[folder("uuid-1", app("a"), app("c"))])
+        self.assertEqual(merge(loose, folders=one), loose)
+        merged = merge(pinned(folders=[folder("nix-gov", app("c"))]), folders=one)
+        self.assertEqual(merged["folders"][0]["apps"], [app("c"), app("a")])
+
+    def test_folder_over_the_limit_is_refused(self):
+        full = folder("nix-chat", *(app(f"x{n}") for n in range(tl.FOLDER_MAX - 1)))
+        with self.assertRaises(ValueError):
+            merge(pinned(folders=[full]))
 
     def test_other_profile_copy_is_another_app(self):
         clone = app("a", userId=999, userSerialNumber=999, clonedProfile=True)
@@ -183,12 +208,12 @@ class OwnedFolderTests(unittest.TestCase):
         icons = {"org.a": ["org.a.Main"]}
         self.assertEqual(merge(pinned(), icons=icons)["folders"], [])
         notes = tl.skipped({"folders": CHAT, "dock": []}, icons)
-        self.assertEqual(notes, ["org.b has no launcher icon", "folder 'chat' needs two apps"])
+        self.assertEqual(notes, ["org.b has no launcher icon"])
 
     def test_dock_only_adds_missing_apps(self):
         terminal = "launcher:entry/terminal"
         current = pinned([{"type": "app", **app("c")}, {"type": "app", **app("a")}])
-        merged = merge(current, folders=None, dock=["org.a", terminal, "org.zz"])
+        merged = merge(current, folders={}, dock=["org.a", terminal, "org.zz"])
         self.assertEqual(merged["items"][:2], current["items"])
         self.assertEqual(
             merged["items"][2:], [{"type": "app", "packageName": "launcher:entry", "activityName": "terminal"}]
@@ -218,10 +243,10 @@ class OwnedFolderTests(unittest.TestCase):
             tl.parse_launchable("No activities found")
 
     def test_check_manifest_rejects_bad_folders(self):
-        base = {"package": "org.x", "activity": "A", "stores": {}, "pinnedItems": None, "folders": None, "dock": []}
+        base = {"package": "org.x", "activity": "A", "stores": {}, "pinnedItems": None, "folders": {}, "dock": []}
         tl.check_manifest({**base, "folders": CHAT, "dock": ["launcher:entry/terminal"]})
         for bad in (
-            {"folders": {"one": {"title": "One", "apps": ["org.a"]}}},
+            {"folders": {"none": {"title": "None", "apps": []}}},
             {"folders": {**CHAT, "more": {"title": "More", "apps": ["org.b/org.b.Main", "org.c"]}}},
             {"folders": {"x": {"title": "X", "apps": ["org.a", "not a package"]}}},
             {"folders": CHAT, "pinnedItems": pinned()},

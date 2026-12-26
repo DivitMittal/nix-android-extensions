@@ -15,9 +15,9 @@ An optional `pinnedItems` file is reconciled against `main.app_launcher_pinned_i
 using semantic JSON comparison and a readable folder/item diff on `plan`. It replaces
 the whole pinned list.
 
-`folders` and `dock` own only part of that list instead. Declared folders are stored
-under ids starting with `nix-`; everything else on the phone (other folders, dock order,
-icon overrides) is kept. An app named in a declared folder is taken out of the others.
+`folders` and `dock` own only the apps they name instead. A declared folder is stored
+under the id `nix-<name>`, and its apps are taken out of all other folders. Everything
+else on the phone is kept: other folders, apps added to a declared one, any order.
 """
 
 import argparse
@@ -40,7 +40,7 @@ PINNED_KEY = "app_launcher_pinned_items_v2"
 # Mirrors the launcher's LauncherConfigRepository and PinnedFolderItem. It dissolves a
 # folder of fewer than two apps on load and cuts one off after 36.
 PINNED_SCHEMA = 5
-FOLDER_APPS = range(2, 37)
+FOLDER_MIN, FOLDER_MAX = 2, 36
 FOLDER_LOOK = {"rows": 3, "columns": 3, "tintOverrideEnabled": False, "tintColor": -14671840}
 OWNED_PREFIX = "nix-"
 
@@ -170,75 +170,55 @@ def resolve_app(ref, launchable):
     return [f"{ref}/{activity}" for activity in launchable.get(ref, [])]
 
 
-def resolve_folders(folders, launchable):
-    """{folder id: (title, app ids)} for the declared folders the launcher would keep."""
-    resolved = {}
-    for name, folder in folders.items():
-        ids = [i for ref in folder["apps"] for i in resolve_app(ref, launchable)]
-        if len(ids) >= FOLDER_APPS.stop:
-            raise ValueError(f"folder {name!r} has {len(ids)} icons, the launcher keeps {FOLDER_APPS.stop - 1}")
-        if len(ids) in FOLDER_APPS:
-            resolved[OWNED_PREFIX + name] = (folder["title"], ids)
-    return resolved
-
-
 def skipped(declared, launchable):
-    """What of the declared folders and dock this phone can't show."""
-    folders = declared["folders"] or {}
-    refs = [ref for folder in folders.values() for ref in folder["apps"]] + declared["dock"]
-    notes = [f"{ref} has no launcher icon" for ref in dict.fromkeys(refs) if not resolve_app(ref, launchable)]
-    kept = resolve_folders(folders, launchable)
-    return notes + [f"folder {name!r} needs two apps" for name in folders if OWNED_PREFIX + name not in kept]
+    """The declared apps this phone has no icon for."""
+    refs = [ref for folder in declared["folders"].values() for ref in folder["apps"]] + declared["dock"]
+    return [f"{ref} has no launcher icon" for ref in dict.fromkeys(refs) if not resolve_app(ref, launchable)]
 
 
 def merge_pinned(current, declared, launchable):
-    """`current` with the declared folders and dock apps set and everything else kept."""
+    """`current` with the declared apps in their folders and on the dock, the rest kept."""
     merged = copy.deepcopy(current)
     if merged.get("schemaVersion") != PINNED_SCHEMA:
         raise ValueError(f"pinned items schema {merged.get('schemaVersion')!r} is not {PINNED_SCHEMA}")
     items, folders = merged["items"], merged["folders"]
+    entries = {app_id(app): app for folder in reversed(folders) for app in folder["apps"]}
+    held = {folder["id"]: {app_id(app) for app in folder["apps"]} for folder in folders}
 
-    if declared["folders"] is not None:
-        wanted = resolve_folders(declared["folders"], launchable)
-        claimed = {i for _, ids in wanted.values() for i in ids}
-        entries = {app_id(app): app for folder in reversed(folders) for app in folder["apps"]}
+    wanted, home = {}, {}
+    for name, folder in declared["folders"].items():
+        fid = OWNED_PREFIX + name
+        ids = [i for ref in folder["apps"] for i in resolve_app(ref, launchable)]
+        # One declared app is enough when the folder on the phone holds others.
+        if len(held.get(fid, set()).union(ids)) >= FOLDER_MIN:
+            wanted[fid] = (folder["title"], ids)
+            home.update(dict.fromkeys(ids, fid))
 
-        def members(ids):
-            return [
-                entries.get(i) or dict(zip(("packageName", "activityName"), i.split("/", 1)))
-                for i in ids
-            ]
-
-        kept, dissolved = [], {}
-        for folder in folders:
-            fid = folder["id"]
-            if fid in wanted:
-                title, ids = wanted.pop(fid)
-                kept.append({**folder, "title": title, "apps": members(ids)})
-                continue
-            if fid.startswith(OWNED_PREFIX):
-                dissolved[fid] = []
-                continue
-            rest = [app for app in folder["apps"] if app_id(app) not in claimed]
-            if len(rest) == len(folder["apps"]) or len(rest) in FOLDER_APPS:
-                kept.append({**folder, "apps": rest})
-            else:
-                dissolved[fid] = rest
-        kept += [
-            {"id": fid, "title": title, **FOLDER_LOOK, "apps": members(ids)}
-            for fid, (title, ids) in wanted.items()
-        ]
-        folders[:] = kept
-        # As the launcher does it: the last app takes the place of its folder on the dock.
-        items[:] = [
-            new
-            for item in items
-            for new in (
-                [{"type": "app", **app} for app in dissolved[item["folderId"]]]
-                if item.get("type") == "folderRef" and item.get("folderId") in dissolved
-                else [item]
-            )
-        ]
+    kept, dissolved = [], {}
+    for folder in folders + [{"id": fid, **FOLDER_LOOK, "apps": []} for fid in wanted if fid not in held]:
+        fid = folder["id"]
+        title, ids = wanted.get(fid, (folder.get("title"), []))
+        apps = [app for app in folder["apps"] if home.get(app_id(app), fid) == fid]
+        for i in ids:
+            if i not in held.get(fid, ()):
+                apps.append(entries.get(i) or dict(zip(("packageName", "activityName"), i.split("/", 1))))
+        if len(apps) > FOLDER_MAX and fid in wanted:
+            raise ValueError(f"folder {title!r} would hold {len(apps)} apps, the launcher keeps {FOLDER_MAX}")
+        if len(apps) >= FOLDER_MIN or apps == folder["apps"]:
+            kept.append({**folder, "title": title, "apps": apps})
+        else:
+            dissolved[fid] = apps
+    folders[:] = kept
+    # As the launcher does it: the last app takes the place of its folder on the dock.
+    items[:] = [
+        new
+        for item in items
+        for new in (
+            [{"type": "app", **app} for app in dissolved[item["folderId"]]]
+            if item.get("type") == "folderRef" and item.get("folderId") in dissolved
+            else [item]
+        )
+    ]
 
     docked = {app_id(item) for item in items if item.get("type") == "app"}
     for ref in declared["dock"]:
@@ -389,11 +369,11 @@ def check_manifest(manifest):
     if owns_pinned(manifest):
         if pinned is not None or PINNED_KEY in manifest["stores"].get("main", {}):
             raise ValueError(f"folders and dock can't be set beside pinnedItems or stores.main.{PINNED_KEY}")
-        check_apps(manifest["folders"] or {}, manifest["dock"])
+        check_apps(manifest["folders"], manifest["dock"])
 
 
 def owns_pinned(manifest):
-    return manifest["folders"] is not None or bool(manifest["dock"])
+    return bool(manifest["folders"] or manifest["dock"])
 
 
 def check_apps(folders, dock):
@@ -402,8 +382,8 @@ def check_apps(folders, dock):
             raise ValueError(f"bad app {ref!r}, expected package or package/activity")
     seen = {}
     for name, folder in folders.items():
-        if len(folder["apps"]) not in FOLDER_APPS:
-            raise ValueError(f"folder {name!r} needs {FOLDER_APPS[0]} to {FOLDER_APPS[-1]} apps")
+        if not 1 <= len(folder["apps"]) <= FOLDER_MAX:
+            raise ValueError(f"folder {name!r} needs 1 to {FOLDER_MAX} apps")
         for ref in folder["apps"]:
             package = ref.split("/")[0]
             others = seen.setdefault(package, {})
