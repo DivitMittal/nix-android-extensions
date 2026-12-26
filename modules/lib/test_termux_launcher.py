@@ -242,6 +242,22 @@ class OwnedFolderTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             tl.parse_launchable("No activities found")
 
+    def test_linux_and_launcher_entries(self):
+        apps = [
+            "x11:linux/org.neovim.nvim",
+            "x11:linux/session:openbox",
+            "x11:linux/distro:my-debian:firefox-esr",
+            "x11:linux/distro:my-debian:session:xfce",
+            "launcher:entry/display",
+        ]
+        folders = {"linux": {"title": "Linux", "apps": apps}}
+        tl.check_manifest(
+            {"package": "org.x", "activity": "A", "stores": {}, "pinnedItems": None, "folders": folders, "dock": []}
+        )
+        merged = merge(pinned(), folders)
+        self.assertEqual([f"{a['packageName']}/{a['activityName']}" for a in merged["folders"][0]["apps"]], apps)
+        self.assertEqual(merge(merged, folders), merged)
+
     def test_check_manifest_rejects_bad_folders(self):
         base = {"package": "org.x", "activity": "A", "stores": {}, "pinnedItems": None, "folders": {}, "dock": []}
         tl.check_manifest({**base, "folders": CHAT, "dock": ["launcher:entry/terminal"]})
@@ -249,6 +265,8 @@ class OwnedFolderTests(unittest.TestCase):
             {"folders": {"none": {"title": "None", "apps": []}}},
             {"folders": {**CHAT, "more": {"title": "More", "apps": ["org.b/org.b.Main", "org.c"]}}},
             {"folders": {"x": {"title": "X", "apps": ["org.a", "not a package"]}}},
+            {"folders": {"x": {"title": "X", "apps": ["x11:linux/session:open box"]}}},
+            {"folders": {"x": {"title": "X", "apps": ["org.a/b/c"]}}},
             {"folders": CHAT, "pinnedItems": pinned()},
         ):
             with self.subTest(bad), self.assertRaises(ValueError):

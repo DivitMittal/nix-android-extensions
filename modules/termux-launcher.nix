@@ -76,7 +76,9 @@ in {
             type = types.listOf types.str;
             description = ''
               1 to 36 apps, as `package` (each launcher icon of that app) or
-              `package/activity` (one icon). Apps without an icon on the phone are skipped.
+              `package/activity` (one icon). Packages without an icon on the phone are skipped.
+              Linux apps are `x11:linux/<desktop file id>` or `x11:linux/session:<id>`, and the
+              launcher's own entries `launcher:entry/display` or `launcher:entry/terminal`.
               The launcher only shows folders of two or more.
             '';
           };

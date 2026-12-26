@@ -34,7 +34,9 @@ import prefs
 
 PACKAGE_NAME = re.compile(r"[A-Za-z]\w*(?:\.[A-Za-z_]\w*)+")
 STORE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
-APP_REF = re.compile(r"[\w.:]+(?:/[\w.$]+)?")
+# Linux apps have a desktop file id as their activity, such as "session:openbox" or
+# "distro:<container>:<file>".
+APP_REF = re.compile(r"[\w.:]+(?:/[\w.$:+-]+)?")
 PINNED_KEY = "app_launcher_pinned_items_v2"
 
 # Mirrors the launcher's LauncherConfigRepository and PinnedFolderItem. It dissolves a
