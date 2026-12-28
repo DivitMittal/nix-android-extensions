@@ -2084,6 +2084,316 @@ attribute set of anything
 
 
 
+## extensions\.davx5\.enable
+
+
+
+Whether to enable DAVx5 accounts for calendars and contacts\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.package
+
+
+
+Android package name\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"at.bitfire.davdroid"
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.accounts
+
+
+
+home-manager ` accounts.email.accounts `\. Those with an app password and a known server are added\.
+
+
+
+*Type:*
+lazy attribute set of raw value
+
+
+
+*Default:*
+
+```nix
+config.extensions.thunderbird.accounts
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.overrides
+
+
+
+Exceptions by account name\. A URL may also be that of a single calendar, as
+copied from the provider’s settings\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  work.services = ["caldav"];
+  home.urls = ["https://dav.example.com/calendars/family/"];
+}
+
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.overrides\.\<name>\.services
+
+
+
+What the account has to offer: calendars (` caldav `), contacts (` carddav `) or both\.
+
+
+
+*Type:*
+list of (one of “caldav”, “carddav”)
+
+
+
+*Default:*
+
+```nix
+[
+  "caldav"
+  "carddav"
+]
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.overrides\.\<name>\.urls
+
+
+
+DAV URLs to use instead of the ones in ` servers `\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.passwordCommand
+
+
+
+Command that prints an account’s app password on its first line, given the
+account name\. It runs on the controller, which must be able to find it\.
+
+
+
+*Type:*
+function that evaluates to a(n) list of string
+
+
+
+*Default:*
+
+```nix
+name: cfg.accounts.${name}.passwordCommand
+```
+
+
+
+*Example:*
+
+```nix
+name: ["pass" "email/${name}"]
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.preselect
+
+
+
+Collections DAVx5 starts syncing when it first sees them: the account’s own,
+all of them, or none\. Ones already seen keep the choice made in the app\. Where
+the URL is a calendar itself, as with Zoho, tick it once in DAVx5\.
+
+
+
+*Type:*
+one of “none”, “personal”, “all”
+
+
+
+*Default:*
+
+```nix
+"personal"
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.servers
+
+
+
+DAV base URLs by IMAP host\. ` %u ` stands for the user name, and ` %i ` for an
+account ID that is looked up under the user name on every run\. DAVx5 looks for
+calendars and contacts from the first URL\. Each later one is used only for
+what the earlier ones lack, and becomes a DAVx5 account of its own\.
+
+
+
+*Type:*
+attribute set of list of string
+
+
+
+*Default:*
+
+```nix
+{
+  "imap.gmail.com" = [
+    "https://www.google.com/calendar/dav/%u/user"
+    "https://www.googleapis.com/carddav/v1/principals/%u"
+  ];
+  "imap.mail.me.com" = [
+    "https://icloud.com/"
+  ];
+  "imap.zoho.com" = [
+    "https://calendar.zoho.com/caldav/%i/events/"
+    "https://contacts.zoho.com/"
+  ];
+  "imap.zoho.eu" = [
+    "https://calendar.zoho.eu/caldav/%i/events/"
+    "https://contacts.zoho.eu/"
+  ];
+  "imap.zoho.in" = [
+    "https://calendar.zoho.in/caldav/%i/events/"
+    "https://contacts.zoho.in/"
+  ];
+}
+```
+
+
+
+*Example:*
+
+```nix
+{
+  "imap.example.com" = [
+    "https://dav.example.com/%u/"
+  ];
+}
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
 ## extensions\.enforcedoze\.enable
 
 
@@ -2237,8 +2547,6 @@ attribute set of (boolean or signed integer or string)
 
 
 ## extensions\.identity
-
-
 
 getprop values the connected device must report\. The default ` identity `
 of every reconciler that checks the device before changing it\.
@@ -2496,6 +2804,8 @@ config.extensions.identity
 
 
 ## extensions\.kernelsu\.modules
+
+
 
 KernelSU modules by ID; each name must equal the zip’s module\.prop ` id= `\.
 
@@ -4780,8 +5090,6 @@ string
 
 ## extensions\.nexfusion\.sources\.\<name>\.version
 
-
-
 Release that must be installed from this source\. ` apply ` fails until it is\.
 
 
@@ -5052,6 +5360,8 @@ config.extensions.ntfy.defaultBaseUrl
 
 
 ## extensions\.ntfy\.subscriptions\.\*\.dedicatedChannels
+
+
 
 Create dedicated Android notification channels for this topic\.
 
@@ -7303,8 +7613,6 @@ one of “left”, “right”, “bottom”, “top”
 
 ## extensions\.xgesture\.gestures\.\*\.trigger
 
-
-
 Trigger type name (e\.g\. ` short_swipe_in `, ` long_swipe_in `, ` short_single_tap `) or integer ID\.
 
 
@@ -7562,6 +7870,8 @@ null
 
 
 ## extensions\.xgesture\.triggers\.bottom\.\<name>\.alignOppositeGestures
+
+
 
 Share gesture bindings with the opposite edge handle\.
 

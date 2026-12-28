@@ -3,12 +3,13 @@
 # nix-android's `lib.mkDevice`; `default` imports all of them. Selective
 # imports must also include `extensions`.
 let
-  all = {imports = [./blackout.nix ./cucuto.nix ./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./lightningdsp.nix ./magisk.nix ./managed-config.nix ./morphe.nix ./nexfusion.nix ./ntfy.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./termux-launcher.nix ./thunderbird.nix ./titanium.nix ./vector.nix ./xgesture.nix];};
+  all = {imports = [./blackout.nix ./cucuto.nix ./davx5.nix ./enforcedoze.nix ./extensions.nix ./kernelsu.nix ./keyboard.nix ./koreader.nix ./lightningdsp.nix ./magisk.nix ./managed-config.nix ./morphe.nix ./nexfusion.nix ./ntfy.nix ./rexpocket.nix ./sounds.nix ./syncthing.nix ./termux-launcher.nix ./thunderbird.nix ./titanium.nix ./vector.nix ./xgesture.nix];};
 in {
   inherit all;
   default = all;
   blackout = import ./blackout.nix;
   cucuto = import ./cucuto.nix;
+  davx5 = import ./davx5.nix;
   enforcedoze = import ./enforcedoze.nix;
   extensions = import ./extensions.nix;
   kernelsu = import ./kernelsu.nix;
