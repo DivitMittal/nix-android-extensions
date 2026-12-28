@@ -2188,6 +2188,95 @@ config.extensions.identity
 
 
 
+## extensions\.davx5\.overrides
+
+
+
+Exceptions by account name\. A URL may also be that of a single calendar, as
+copied from the provider’s settings; tick that calendar once in DAVx5, because
+` preselect ` only covers calendars it lists itself\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  work.services = ["caldav"];
+  zoho.urls = ["https://calendar.zoho.com/caldav/CALENDAR_ID/events/" "https://contacts.zoho.com/"];
+}
+
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.overrides\.\<name>\.services
+
+
+
+What the account has to offer: calendars (` caldav `), contacts (` carddav `) or both\.
+
+
+
+*Type:*
+list of (one of “caldav”, “carddav”)
+
+
+
+*Default:*
+
+```nix
+[
+  "caldav"
+  "carddav"
+]
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.overrides\.\<name>\.urls
+
+
+
+DAV URLs to use instead of the ones in ` servers `\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
 ## extensions\.davx5\.passwordCommand
 
 
@@ -2273,15 +2362,15 @@ attribute set of list of string
     "https://icloud.com/"
   ];
   "imap.zoho.com" = [
-    "https://calendar.zoho.com/"
+    "https://calendar.zoho.com/caldav"
     "https://contacts.zoho.com/"
   ];
   "imap.zoho.eu" = [
-    "https://calendar.zoho.eu/"
+    "https://calendar.zoho.eu/caldav"
     "https://contacts.zoho.eu/"
   ];
   "imap.zoho.in" = [
-    "https://calendar.zoho.in/"
+    "https://calendar.zoho.in/caldav"
     "https://contacts.zoho.in/"
   ];
 }
@@ -2458,8 +2547,6 @@ attribute set of (boolean or signed integer or string)
 
 ## extensions\.identity
 
-
-
 getprop values the connected device must report\. The default ` identity `
 of every reconciler that checks the device before changing it\.
 
@@ -2572,6 +2659,8 @@ null
 
 
 ## extensions\.kernelsu\.detach
+
+
 
 Packages zygisk-detach hides from Play Store updates, written exactly\. The same list becomes Aurora Store’s update blacklist\.
 
@@ -5000,8 +5089,6 @@ string
 
 ## extensions\.nexfusion\.sources\.\<name>\.version
 
-
-
 Release that must be installed from this source\. ` apply ` fails until it is\.
 
 
@@ -5055,6 +5142,8 @@ app packages named in patches
 
 
 ## extensions\.ntfy\.enable
+
+
 
 Whether to enable declarative ntfy settings and topic subscriptions\.
 
@@ -7523,8 +7612,6 @@ one of “left”, “right”, “bottom”, “top”
 
 ## extensions\.xgesture\.gestures\.\*\.trigger
 
-
-
 Trigger type name (e\.g\. ` short_swipe_in `, ` long_swipe_in `, ` short_single_tap `) or integer ID\.
 
 
@@ -7594,6 +7681,8 @@ config.extensions.identity
 
 
 ## extensions\.xgesture\.multitouch
+
+
 
 SharedPreferences keys merged into ` multitouch_gesture_settings.xml `\.
 

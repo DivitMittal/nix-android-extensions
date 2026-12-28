@@ -24,7 +24,18 @@
   python = pkgs.python3.withPackages (ps: [ps.dnspython]);
 
   isOAuth = a: ((a.thunderbird.settings or (_: {})) "x")."mail.server.server_x.authMethod" or null == 10;
-  accounts = lib.filterAttrs (_: a: !isOAuth a && cfg.servers ? ${a.imap.host}) cfg.accounts;
+  override = name:
+    cfg.overrides.${
+      name
+    } or {
+      urls = null;
+      services = ["caldav" "carddav"];
+    };
+  urls = name: a:
+    if (override name).urls != null
+    then (override name).urls
+    else map (lib.replaceStrings ["%u"] [a.userName]) (cfg.servers.${a.imap.host} or []);
+  accounts = lib.filterAttrs (name: a: !isOAuth a && urls name a != []) cfg.accounts;
   manifest = pkgs.writeText "${prefix}-davx5.json" (builtins.toJSON {
     inherit (cfg) package preselect;
     accounts =
@@ -32,7 +43,8 @@
         inherit name;
         username = a.userName;
         passwordCommand = cfg.passwordCommand name;
-        urls = map (lib.replaceStrings ["%u"] [a.userName]) cfg.servers.${a.imap.host};
+        urls = urls name a;
+        inherit (override name) services;
       })
       accounts;
   });
@@ -70,15 +82,44 @@ in {
           "https://www.googleapis.com/carddav/v1/principals/%u"
         ];
         "imap.mail.me.com" = ["https://icloud.com/"];
-        "imap.zoho.com" = ["https://calendar.zoho.com/" "https://contacts.zoho.com/"];
-        "imap.zoho.eu" = ["https://calendar.zoho.eu/" "https://contacts.zoho.eu/"];
-        "imap.zoho.in" = ["https://calendar.zoho.in/" "https://contacts.zoho.in/"];
+        # Zoho redirects /.well-known/caldav to a port that may not answer.
+        "imap.zoho.com" = ["https://calendar.zoho.com/caldav" "https://contacts.zoho.com/"];
+        "imap.zoho.eu" = ["https://calendar.zoho.eu/caldav" "https://contacts.zoho.eu/"];
+        "imap.zoho.in" = ["https://calendar.zoho.in/caldav" "https://contacts.zoho.in/"];
       };
       example = {"imap.example.com" = ["https://dav.example.com/%u/"];};
       description = ''
         DAV base URLs by IMAP host. `%u` stands for the user name. DAVx5 looks for
         calendars and contacts from the first URL. Each later one is used only for
         what the earlier ones lack, and becomes a DAVx5 account of its own.
+      '';
+    };
+    overrides = mkOption {
+      type = types.attrsOf (types.submodule {
+        options = {
+          urls = mkOption {
+            type = types.nullOr (types.listOf types.str);
+            default = null;
+            description = "DAV URLs to use instead of the ones in `servers`.";
+          };
+          services = mkOption {
+            type = types.listOf (types.enum ["caldav" "carddav"]);
+            default = ["caldav" "carddav"];
+            description = "What the account has to offer: calendars (`caldav`), contacts (`carddav`) or both.";
+          };
+        };
+      });
+      default = {};
+      example = lib.literalExpression ''
+        {
+          work.services = ["caldav"];
+          zoho.urls = ["https://calendar.zoho.com/caldav/CALENDAR_ID/events/" "https://contacts.zoho.com/"];
+        }
+      '';
+      description = ''
+        Exceptions by account name. A URL may also be that of a single calendar, as
+        copied from the provider's settings; tick that calendar once in DAVx5, because
+        `preselect` only covers calendars it lists itself.
       '';
     };
     preselect = mkOption {

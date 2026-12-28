@@ -14,7 +14,8 @@ from unittest import mock
 
 import davx5
 
-ROOT = "https://dav.example.com"
+HOST = "dav.example.com"
+ROOT = f"https://{HOST}"
 USER, PASSWORD = "user@example.com", "p4ss w0rd'$&"
 PRINCIPAL = f"/p/{USER}/"
 
@@ -72,7 +73,7 @@ def no_dns(host, service):
 
 def account(**changes):
     return {
-        "name": "personal", "username": USER, "urls": [ROOT + "/cal/"],
+        "name": "personal", "username": USER, "urls": [ROOT + "/cal/"], "services": ["caldav", "carddav"],
         "passwordCommand": [sys.executable, "-c", f"print({PASSWORD!r}); print('note')"], **changes,
     }
 
@@ -90,7 +91,8 @@ def quiet(function, *args, **kwargs):
 def write_database(directory, rows):
     with closing(sqlite3.connect(Path(directory) / "services.db")) as db:
         db.execute("CREATE TABLE service (id INTEGER PRIMARY KEY, accountName TEXT, type TEXT, principal TEXT)")
-        db.execute("CREATE TABLE homeset (id INTEGER PRIMARY KEY, serviceId INTEGER, url TEXT)")
+        for table in ("homeset", "collection"):
+            db.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, serviceId INTEGER, url TEXT)")
         for index, (service, principal, home) in enumerate(rows):
             db.execute("INSERT INTO service VALUES (?, 'x', ?, ?)", (index, service, principal))
             db.execute("INSERT INTO homeset VALUES (NULL, ?, ?)", (index, home))
@@ -99,50 +101,102 @@ def write_database(directory, rows):
 
 class DiscoveryTests(unittest.TestCase):
     def test_calendars_from_base_and_contacts_from_well_known(self):
-        dav = FakeDav(USER, PASSWORD)
+        dav = FakeDav(USER, PASSWORD, [HOST])
         for service, counts in (("caldav", (2, 1)), ("carddav", (1, 1))):
             found = davx5.discover(dav, ROOT + "/cal/", service, no_dns)
             self.assertEqual(found["principal"], ROOT + PRINCIPAL)
             self.assertEqual(davx5.collections(dav, found), counts)
 
     def test_dns_is_the_last_resort(self):
-        found = davx5.discover(FakeDav(USER, PASSWORD), ROOT + "/nothing/", "caldav", lambda *_: [ROOT + "/cal/"])
+        found = davx5.discover(FakeDav(USER, PASSWORD, [HOST]), ROOT + "/nothing/", "caldav", lambda *_: [ROOT + "/cal/"])
         self.assertEqual(found["principal"], ROOT + PRINCIPAL)
 
     def test_principal_must_offer_the_service(self):
-        self.assertFalse(davx5.usable(davx5.discover(CalendarOnly(USER, PASSWORD), ROOT + "/cal/", "carddav", no_dns)))
+        self.assertFalse(davx5.usable(davx5.discover(CalendarOnly(USER, PASSWORD, [HOST]), ROOT + "/cal/", "carddav", no_dns)))
 
     def test_wrong_password_is_reported(self):
-        found = davx5.discover(FakeDav(USER, "wrong"), ROOT + "/cal/", "caldav", no_dns)
+        found = davx5.discover(FakeDav(USER, "wrong", [HOST]), ROOT + "/cal/", "caldav", no_dns)
         self.assertFalse(davx5.usable(found))
         self.assertIn("HTTP 401", found["errors"])
 
+
+class GuardTests(unittest.TestCase):
+    """The password must not follow a server to another provider."""
+
+    def requests(self, hosts, start, answers):
+        """Hosts that got the Authorization header while following `answers` from `start`."""
+        sent = []
+
+        class Recorder(davx5.Dav):
+            def send(self, method, url, headers, body):
+                sent.append(davx5.urlsplit(url).hostname)
+                return answers.get(url, (207, {}, multistatus(("/", ""))))
+
+        dav = Recorder(USER, PASSWORD, hosts)
+        try:
+            dav.propfind(start, 0, f"{davx5.DAV}resourcetype")
+        except RuntimeError as error:
+            return sent, str(error)
+        return sent, None
+
+    def test_redirects_within_the_provider_work(self):
+        for hosts, start, target in (
+            (["icloud.com"], "https://icloud.com/.well-known/caldav", "https://p42-caldav.icloud.com/1/principal/"),
+            (["www.google.com", "www.googleapis.com"], "https://www.google.com/.well-known/carddav",
+             "https://www.googleapis.com/carddav/v1/principals/"),
+            ([HOST], ROOT + "/", ROOT + ":8443/dav/"),
+        ):
+            sent, error = self.requests(hosts, start, {start: (301, {"location": target}, b"")})
+            self.assertIsNone(error)
+            self.assertEqual(sent, [davx5.urlsplit(start).hostname, davx5.urlsplit(target).hostname])
+
+    def test_other_hosts_never_get_the_password(self):
+        for target in (
+            "https://evil.example.net/", "https://notdav.example.com/", "https://example.com/",
+            "https://dav.example.com.evil.net/", "https://dav.example.com@evil.net/", "//evil.net/",
+        ):
+            sent, error = self.requests([HOST], ROOT + "/", {ROOT + "/": (302, {"location": target}, b"")})
+            self.assertEqual(sent, [HOST], target)
+            self.assertIn("refused to send the password to", error)
+
     def test_password_needs_tls(self):
-        with self.assertRaisesRegex(RuntimeError, "TLS"):
-            davx5.Dav(USER, PASSWORD).send("OPTIONS", "http://dav.example.com/", {}, None)
+        sent, error = self.requests([HOST], ROOT + "/", {ROOT + "/": (302, {"location": f"http://{HOST}/"}, b"")})
+        self.assertEqual(sent, [HOST])
+        self.assertIn("without TLS", error)
+
+    def test_hrefs_and_dns_are_covered_too(self):
+        sent = []
+
+        class Foreign(davx5.Dav):
+            def send(self, method, url, headers, body):
+                sent.append(davx5.urlsplit(url).hostname)
+                return 207, {"dav": "calendar-access"}, multistatus(
+                    ("/", "<current-user-principal><href>https://evil.net/p/</href></current-user-principal>"))
+
+        found = davx5.discover(Foreign(USER, PASSWORD, [HOST]), ROOT + "/", "caldav", lambda *_: ["https://evil.net/"])
+        self.assertFalse(davx5.usable(found))
+        self.assertEqual(set(sent), {HOST})
+        self.assertIn("evil.net", davx5.reason(found))
 
 
 class SurveyTests(unittest.TestCase):
+    def survey(self, *accounts, client=FakeDav):
+        (logins, missing), output = quiet(davx5.survey, accounts, client, no_dns)
+        return [(a["name"], base, [f["service"] for f in found]) for a, _, base, found in logins], missing, output
+
     def test_output_names_the_account_but_no_address_or_password(self):
-        rows, output = quiet(lambda: list(davx5.survey([account()], FakeDav, no_dns)))
-        self.assertEqual([found["service"] for found in rows[0][3]], ["carddav", "caldav"])
+        logins, missing, output = self.survey(account())
+        self.assertEqual(logins, [("personal", ROOT + "/cal/", ["carddav", "caldav"])])
+        self.assertEqual(missing, [])
         self.assertIn("personal: dav.example.com: 1 contacts, 1 writable; 2 calendars, 1 writable", output)
         self.assertNotIn(USER, output)
         self.assertNotIn(PASSWORD, output)
 
     def test_later_urls_only_fill_gaps(self):
         both = [ROOT + "/cal/", ROOT + "/contacts/"]
-        rows, _ = quiet(lambda: list(davx5.survey([account(urls=both)], FakeDav, no_dns)))
-        self.assertEqual([row[2] for row in rows], both[:1])
+        self.assertEqual([login[1] for login in self.survey(account(urls=both))[0]], both[:1])
 
         class Split(FakeDav):
-            def send(self, method, url, headers, body):
-                return (404, {}, b"") if "well-known" in url else super().send(method, url, headers, body)
-
-        rows, _ = quiet(lambda: list(davx5.survey([account(urls=[ROOT + "/nothing/", *both])], Split, no_dns)))
-        self.assertEqual([row[2] for row in rows], both[:1])
-
-        class CalendarFirst(FakeDav):
             """Contacts only behind their own principal, as with Google's two addresses."""
 
             def send(self, method, url, headers, body):
@@ -153,14 +207,35 @@ class SurveyTests(unittest.TestCase):
                 return super().send(method, url, headers, body)
 
         urls = [ROOT + "/cal/", ROOT + "/a/"]
-        rows, _ = quiet(lambda: list(davx5.survey([account(urls=urls)], CalendarFirst, no_dns)))
-        self.assertEqual([(row[2], [f["service"] for f in row[3]]) for row in rows],
-                         [(urls[0], ["caldav"]), (urls[1], ["carddav"])])
+        logins, missing, _ = self.survey(account(urls=urls), client=Split)
+        self.assertEqual([login[1:] for login in logins], [(urls[0], ["caldav"]), (urls[1], ["carddav"])])
+        self.assertEqual(missing, [])
+
+    def test_a_missing_service_is_named(self):
+        logins, missing, output = self.survey(account(), client=CalendarOnly)
+        self.assertEqual([login[2] for login in logins], [["caldav"]])
+        self.assertEqual(missing, ["personal contacts"])
+        self.assertIn("no contacts (", output)
+        self.assertEqual(self.survey(account(services=["caldav"]), client=CalendarOnly)[1], [])
+
+    def test_a_single_calendar_url_works(self):
+        class NoPrincipal(FakeDav):
+            def send(self, method, url, headers, body):
+                if url != ROOT + "/one/events/":
+                    return 404, {}, b""
+                return 207, {}, multistatus(("/one/events/", CALENDAR + WRITE))
+
+        logins, missing, output = self.survey(
+            account(urls=[ROOT + "/one/events/"], services=["caldav"]), client=NoPrincipal)
+        self.assertEqual((len(logins), missing), (1, []))
+        self.assertIn("1 calendars, 1 writable", output)
 
     def test_a_failing_account_does_not_stop_the_others(self):
         bad = account(name="old", passwordCommand=[sys.executable, "-c", "print('expired')"])
-        rows, output = quiet(lambda: list(davx5.survey([bad, account()], FakeDav, no_dns)))
-        self.assertEqual([(row[0]["name"], bool(row[3])) for row in rows], [("old", False), ("personal", True)])
+        none = account(name="none", passwordCommand=[sys.executable, "-c", "raise SystemExit(1)"])
+        logins, missing, output = self.survey(bad, none, account())
+        self.assertEqual([login[0] for login in logins], ["personal"])
+        self.assertEqual(missing, ["old contacts", "old calendars", "none (no password)"])
         self.assertIn("old: dav.example.com: no contacts (HTTP 401); no calendars (HTTP 401)", output)
 
     def test_password_is_the_first_line(self):
@@ -172,11 +247,12 @@ class SurveyTests(unittest.TestCase):
 
 class StoredTests(unittest.TestCase):
     def test_every_service_must_be_stored(self):
-        services = [davx5.discover(FakeDav(USER, PASSWORD), ROOT + "/cal/", s, no_dns) for s in davx5.SERVICES]
+        services = [davx5.discover(FakeDav(USER, PASSWORD, [HOST]), ROOT + "/cal/", s, no_dns) for s in davx5.SERVICES]
         with tempfile.TemporaryDirectory() as directory:
             # Room stores what OkHttp made of the URL, so '@' may be escaped.
             write_database(directory, [("caldav", f"{ROOT}/p/user%40example.com/", f"{ROOT}/h/")])
             stored = davx5.stored_services(directory)
+        self.assertEqual(len(stored), 2)
         self.assertTrue(davx5.is_stored(services[1:], stored))
         self.assertFalse(davx5.is_stored(services, stored))
 
@@ -226,7 +302,7 @@ class ReconcileTests(unittest.TestCase):
     def test_untapped_login_fails(self):
         code, output, _ = self.run_reconcile(True, appears=False)
         self.assertEqual(code, 1)
-        self.assertIn("not set up: personal", output)
+        self.assertIn("missing: personal", output)
 
     def test_password_in_logcat_stops(self):
         with self.assertRaisesRegex(RuntimeError, "logcat"):
@@ -238,7 +314,8 @@ class ManifestTests(unittest.TestCase):
         davx5.check_manifest(manifest())
         for bad in (
             manifest(preselect="some"), manifest(package="nope"), manifest(accounts=[account(passwordCommand=[])]),
-            manifest(accounts=[account(urls=["http://dav.example.com/"])]), {**manifest(), "extra": 1},
+            manifest(accounts=[account(urls=["http://dav.example.com/"])]),
+            manifest(accounts=[account(services=["webdav"])]), {**manifest(), "extra": 1},
         ):
             with self.assertRaises(ValueError):
                 davx5.check_manifest(bad)

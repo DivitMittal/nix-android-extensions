@@ -2,7 +2,8 @@
 
 `check` needs no phone. It logs in to every declared server from the controller
 and repeats DAVx5's own service detection (DavResourceFinder, 4.5.24), so it
-says in advance which accounts the app will accept and what it will find.
+says in advance which accounts the app will accept and what it will find. It fails
+when an account lacks a service it is declared to have.
 
 `plan` and `apply` compare that with the services DAVx5 already has. For each
 missing account, `apply` opens DAVx5's login screen with the address, user name
@@ -57,9 +58,15 @@ class HttpError(RuntimeError):
 
 
 class Dav:
-    """The few WebDAV requests DAVx5 makes while it looks for services."""
+    """The few WebDAV requests DAVx5 makes while it looks for services.
 
-    def __init__(self, username, password, timeout=30):
+    The password only goes to `hosts` (those of the account's declared URLs) and their
+    subdomains, whatever a redirect, an href in an answer or a DNS record says. DAVx5
+    itself has no such limit, so an account that needs another host has to declare it.
+    """
+
+    def __init__(self, username, password, hosts, timeout=15):
+        self.hosts = tuple(host.lower() for host in hosts)
         token = base64.b64encode(f"{username}:{password}".encode()).decode()
         self.headers = {"Authorization": f"Basic {token}", "User-Agent": "nix-android-extensions"}
         self.timeout = timeout
@@ -67,8 +74,6 @@ class Dav:
     def send(self, method, url, headers, body):
         """One request. Returns (status, headers with lower-case names, body)."""
         parts = urlsplit(url)
-        if parts.scheme != "https":
-            raise RuntimeError("refusing to send a password without TLS")
         connection = http.client.HTTPSConnection(
             parts.hostname, parts.port or 443, timeout=self.timeout, context=ssl.create_default_context()
         )
@@ -78,8 +83,17 @@ class Dav:
             response = connection.getresponse()
             return response.status, {k.lower(): v for k, v in response.getheaders()}, response.read()
 
+    def guard(self, url):
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        if parts.scheme != "https":
+            raise RuntimeError("refused to send the password without TLS")
+        if not any(host == own or host.endswith("." + own) for own in self.hosts):
+            raise RuntimeError(f"refused to send the password to {host}")
+
     def request(self, method, url, headers=None, body=None):
         for _ in range(MAX_REDIRECTS + 1):
+            self.guard(url)
             status, received, data = self.send(method, url, headers or {}, body)
             if status not in REDIRECTS:
                 break
@@ -230,43 +244,50 @@ def read_password(account):
     return None if result.returncode else (result.stdout.splitlines() or [""])[0].strip() or None
 
 
-def survey(accounts, client=Dav, lookup=initial_paths):
-    """Log in to every account and yield (account, password, base URL, usable services).
+def reason(found):
+    """The error that best explains a missing service: a refusal, else the last one."""
+    errors = found["errors"]
+    return next((e for e in errors if "401" in e or "403" in e or "refused" in e), errors[-1] if errors else "not offered")
 
-    A URL is only yielded for services the account's earlier URLs did not offer. One
-    account that fails does not stop the others: it is yielded with no services.
+
+def survey(accounts, client=Dav, lookup=initial_paths):
+    """Log in to every account. Returns (logins, missing).
+
+    A login is (account, password, base URL, services). A URL only counts for services the
+    account's earlier URLs did not offer. `missing` names every account and service that is
+    declared but was not found; one account that fails does not stop the others.
     """
+    logins, missing = [], []
     for account in accounts:
         name, password = account["name"], read_password(account)
+        wanted = [service for service in SERVICES if service in account["services"]]
         if not password:
             print(f"{name}: its password command gave nothing, skipped")
-            yield account, None, None, []
+            missing.append(f"{name} (no password)")
             continue
-        dav, covered = client(account["username"], password), set()
+        dav = client(account["username"], password, [urlsplit(url).hostname for url in account["urls"]])
         for base in account["urls"]:
             services, report = [], []
-            for service, (word, *_) in SERVICES.items():
-                if service in covered:
-                    continue
+            for service in list(wanted):
+                word = SERVICES[service][0]
                 found = discover(dav, base, service, lookup)
                 if not usable(found):
-                    reason = next((e for e in found["errors"] if "401" in e or "403" in e), None)
-                    report.append(f"no {word}" + (f" ({reason})" if reason else ""))
+                    report.append(f"no {word} ({reason(found)})")
                     continue
                 services.append(found)
+                wanted.remove(service)
                 try:
                     readable, writable = collections(dav, found)
                     report.append(f"{readable} {word}, {writable} writable")
                 except (RuntimeError, OSError, http.client.HTTPException, ET.ParseError) as error:
                     report.append(f"{word} found but not listed ({error})")
             print(f"{name}: {urlsplit(base).hostname}: {'; '.join(report)}")
-            covered |= {found["service"] for found in services}
             if services:
-                yield account, password, base, services
-            if covered == set(SERVICES):
+                logins.append((account, password, base, services))
+            if not wanted:
                 break
-        if not covered:
-            yield account, password, None, []
+        missing += [f"{name} {SERVICES[service][0]}" for service in wanted]
+    return logins, missing
 
 
 def normalize(url):
@@ -275,10 +296,11 @@ def normalize(url):
 
 
 def stored_services(directory):
-    """{(service, URL)} for the principals and home sets in a copy of DAVx5's services.db."""
+    """{(service, URL)} for what DAVx5 knows in a copy of its services.db."""
     with closing(sqlite3.connect(Path(directory) / "services.db")) as db:
         rows = db.execute("SELECT type, principal FROM service WHERE principal IS NOT NULL").fetchall()
-        rows += db.execute("SELECT s.type, h.url FROM homeset h JOIN service s ON s.id = h.serviceId").fetchall()
+        for table in ("homeset", "collection"):
+            rows += db.execute(f"SELECT s.type, t.url FROM {table} t JOIN service s ON s.id = t.serviceId").fetchall()
     return {(service, normalize(url)) for service, url in rows}
 
 
@@ -340,8 +362,10 @@ def check_manifest(manifest):
     if manifest["preselect"] not in PRESELECT:
         raise ValueError(f"unknown preselect {manifest['preselect']!r}")
     for account in manifest["accounts"]:
-        if set(account) != {"name", "username", "passwordCommand", "urls"} or not all(account.values()):
-            raise ValueError("an account needs a name, a username, a password command and at least one URL")
+        if set(account) != {"name", "username", "passwordCommand", "urls", "services"} or not all(account.values()):
+            raise ValueError("an account needs a name, a username, a password command, a URL and a service")
+        if not set(account["services"]) <= set(SERVICES):
+            raise ValueError(f"{account['name']}: services are {', '.join(SERVICES)}")
         if not all(url.startswith("https://") and urlsplit(url).hostname for url in account["urls"]):
             raise ValueError(f"{account['name']}: URLs must be https")
 
@@ -359,12 +383,11 @@ def reconcile(device, manifest, apply, timeout=300, client=Dav, lookup=initial_p
             if prefs.merge(prefs.read(device, path), settings)[0]:
                 raise RuntimeError("DAVx5 preferences did not match after writing")
 
-    pending, failed = [], []
+    pending = []
     stored = device_services(device, package)
-    for account, password, base, services in survey(manifest["accounts"], client, lookup):
-        if not services:
-            failed.append(account["name"])
-        elif is_stored(services, stored):
+    logins, failed = survey(manifest["accounts"], client, lookup)
+    for account, password, base, services in logins:
+        if is_stored(services, stored):
             print(f"{account['name']}: already in DAVx5")
         else:
             pending.append((account, password, base, services))
@@ -386,7 +409,7 @@ def reconcile(device, manifest, apply, timeout=300, client=Dav, lookup=initial_p
                 raise RuntimeError(f"{name}: the app password is in logcat; run `adb logcat -b all -c`, then replace it")
         pending = []
     if failed:
-        print(f"not set up: {', '.join(dict.fromkeys(failed))}")
+        print(f"missing: {', '.join(failed)}")
         return 1
     if pending or (changed and not apply):
         return 3
@@ -416,7 +439,9 @@ def main():
     if args.command != "check" and not args.serial:
         parser.error("--serial is required")
     if args.command == "check":
-        return 0 if all([services for *_, services in survey(manifest["accounts"])]) else 1
+        _, missing = survey(manifest["accounts"])
+        print(f"missing: {', '.join(missing)}" if missing else "davx5: every account offers what it should")
+        return 1 if missing else 0
     device = deploy.AdbDevice(args.serial)
     prefs.verify_identity(device, dict(item.split("=", 1) for item in args.identity))
     deploy.require_root(device)
