@@ -17,6 +17,34 @@
   inherit (lib) mkOption types;
 in {
   options.extensions = {
+    deployment = mkOption {
+      type = types.listOf (types.enum [
+        "app-sounds"
+        "blackout"
+        "cucuto"
+        "davx5"
+        "enforcedoze"
+        "keyboard"
+        "koreader-deploy"
+        "ksu"
+        "launcher"
+        "lightningdsp"
+        "magisk"
+        "managed-config"
+        "morphe"
+        "nexfusion"
+        "ntfy"
+        "rexpocket"
+        "sounds"
+        "syncthing"
+        "titanium"
+        "vector"
+        "xgesture"
+      ]);
+      default = [];
+      example = ["managed-config" "keyboard"];
+      description = "Ordered tools to run after upstream plan and switch with `lib.withDeployment`. Each tool must be configured on this device.";
+    };
     prefix = mkOption {
       type = types.str;
       default = lib.toLower config.device.name;

@@ -2394,6 +2394,41 @@ attribute set of list of string
 
 
 
+## extensions\.deployment
+
+
+
+Ordered tools to run after upstream plan and switch with ` lib.withDeployment `\. Each tool must be configured on this device\.
+
+
+
+*Type:*
+list of (one of “app-sounds”, “blackout”, “cucuto”, “davx5”, “enforcedoze”, “keyboard”, “koreader-deploy”, “ksu”, “launcher”, “lightningdsp”, “magisk”, “managed-config”, “morphe”, “nexfusion”, “ntfy”, “rexpocket”, “sounds”, “syncthing”, “titanium”, “vector”, “xgesture”)
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+
+
+*Example:*
+
+```nix
+[
+  "managed-config"
+  "keyboard"
+]
+```
+
+*Declared by:*
+ - [modules/extensions\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/extensions.nix)
+
+
+
 ## extensions\.enforcedoze\.enable
 
 
@@ -2512,8 +2547,6 @@ config.extensions.identity
 
 ## extensions\.enforcedoze\.settings
 
-
-
 EnforceDoze SharedPreferences (keys from the app’s prefs\.xml)\.
 
 
@@ -2547,6 +2580,8 @@ attribute set of (boolean or signed integer or string)
 
 
 ## extensions\.identity
+
+
 
 getprop values the connected device must report\. The default ` identity `
 of every reconciler that checks the device before changing it\.
@@ -5066,8 +5101,6 @@ false
 
 ## extensions\.nexfusion\.sources\.\<name>\.url
 
-
-
 ` owner/repo ` (bundles from its latest release’s ` .nxb ` assets) or an https bundle JSON URL\.
 
 
@@ -5089,6 +5122,8 @@ string
 
 
 ## extensions\.nexfusion\.sources\.\<name>\.version
+
+
 
 Release that must be installed from this source\. ` apply ` fails until it is\.
 
@@ -7597,8 +7632,6 @@ signed integer
 
 ## extensions\.xgesture\.gestures\.\*\.side
 
-
-
 Edge side for this gesture rule\.
 
 
@@ -7612,6 +7645,8 @@ one of “left”, “right”, “bottom”, “top”
 
 
 ## extensions\.xgesture\.gestures\.\*\.trigger
+
+
 
 Trigger type name (e\.g\. ` short_swipe_in `, ` long_swipe_in `, ` short_single_tap `) or integer ID\.
 

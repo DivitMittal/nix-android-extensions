@@ -29,7 +29,25 @@
         ];
         lockFile = ../examples/apps.lock.json;
       };
-    example = device {};
+    example = self.lib.withDeployment pkgs (device {
+      extensions.deployment = [
+        "blackout"
+        "cucuto"
+        "davx5"
+        "enforcedoze"
+        "ksu"
+        "launcher"
+        "lightningdsp"
+        "managed-config"
+        "nexfusion"
+        "ntfy"
+        "rexpocket"
+        "syncthing"
+        "titanium"
+        "vector"
+        "xgesture"
+      ];
+    });
     inherit (example.config) extensions;
     # The example with Magisk as its root manager instead of KernelSU.
     magisk =
@@ -75,9 +93,84 @@
       (device {
         extensions.kernelsu.vectorScopes."io.github.a092devs.nexfusion" = ["com.bereal.ft"];
       }).config.extensions;
+    mock = name: status:
+      pkgs.writeShellScriptBin name ''
+        echo "${name}''${*:+ $*}" >> "$log"
+        exit "${status}"
+      '';
+    mockDevice = deployment: packages: {
+      converge = mock "nix-android-converge-test" "$base";
+      config.device.name = "test";
+      config.extensions = {
+        prefix = "test";
+        inherit deployment packages;
+      };
+    };
+    wrapped = self.lib.withDeployment pkgs (mockDevice ["keyboard" "koreader-deploy"] {
+      test-keyboard = mock "test-keyboard" "$keyboard";
+      test-koreader-deploy = mock "test-koreader-deploy" "0";
+    });
+    unwrapped = mockDevice [] {};
+    duplicateDeployment = self.lib.withDeployment pkgs (mockDevice ["keyboard" "keyboard"] {
+      test-keyboard = mock "test-keyboard" "0";
+    });
+    missingToolDeployment = self.lib.withDeployment pkgs (mockDevice ["keyboard"] {});
     src = ../modules;
   in {
     checks = {
+      deployment = assert (self.lib.withDeployment pkgs unwrapped).converge == unwrapped.converge;
+      assert !(builtins.tryEval duplicateDeployment.converge.drvPath).success;
+      assert !(builtins.tryEval missingToolDeployment.converge.drvPath).success;
+        pkgs.runCommand "android-deployment-test" {} ''
+          export log=$PWD/log base=3 keyboard=0
+          engine=${wrapped.converge}/bin/nix-android-converge-test
+          status=0
+          "$engine" --serial S || status=$?
+          test "$status" = 3
+          diff -u - "$log" <<EOF
+          nix-android-converge-test --serial S
+          test-keyboard --serial S plan
+          test-koreader-deploy --serial S
+          EOF
+          : > "$log"
+          export base=0 keyboard=3
+          status=0
+          "$engine" --serial=S || status=$?
+          test "$status" = 3
+          diff -u - "$log" <<EOF
+          nix-android-converge-test --serial=S
+          test-keyboard --serial S plan
+          test-koreader-deploy --serial S
+          EOF
+          : > "$log"
+          export base=0 keyboard=0
+          ANDROID_SERIAL=S "$engine"
+          diff -u - "$log" <<EOF
+          nix-android-converge-test
+          test-keyboard --serial S plan
+          test-koreader-deploy --serial S
+          EOF
+          : > "$log"
+          "$engine" --serial S --apply --record
+          diff -u - "$log" <<EOF
+          nix-android-converge-test --serial S --apply --record
+          test-keyboard --serial S apply
+          test-koreader-deploy --serial S --apply
+          EOF
+          : > "$log"
+          export keyboard=1
+          status=0
+          "$engine" --serial S --apply || status=$?
+          test "$status" = 1
+          test "$(wc -l < "$log")" -eq 2
+          : > "$log"
+          export base=4
+          status=0
+          "$engine" --serial S || status=$?
+          test "$status" = 4
+          test "$(wc -l < "$log")" -eq 1
+          touch "$out"
+        '';
       python-tests = pkgs.runCommand "nix-android-extensions-python-tests" {nativeBuildInputs = [pkgs.python3];} ''
         export PYTHONPATH=${src}/keyboard:${src}/lib
         for dir in keyboard koreader kernelsu lib; do
