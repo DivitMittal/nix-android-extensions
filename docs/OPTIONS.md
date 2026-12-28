@@ -2193,8 +2193,7 @@ config.extensions.identity
 
 
 Exceptions by account name\. A URL may also be that of a single calendar, as
-copied from the provider’s settings; tick that calendar once in DAVx5, because
-` preselect ` only covers calendars it lists itself\.
+copied from the provider’s settings\.
 
 
 
@@ -2216,7 +2215,7 @@ attribute set of (submodule)
 ```nix
 {
   work.services = ["caldav"];
-  zoho.urls = ["https://calendar.zoho.com/caldav/CALENDAR_ID/events/" "https://contacts.zoho.com/"];
+  home.urls = ["https://dav.example.com/calendars/family/"];
 }
 
 ```
@@ -2315,7 +2314,8 @@ name: ["pass" "email/${name}"]
 
 
 Collections DAVx5 starts syncing when it first sees them: the account’s own,
-all of them, or none\. Ones already seen keep the choice made in the app\.
+all of them, or none\. Ones already seen keep the choice made in the app\. Where
+the URL is a calendar itself, as with Zoho, tick it once in DAVx5\.
 
 
 
@@ -2339,7 +2339,8 @@ one of “none”, “personal”, “all”
 
 
 
-DAV base URLs by IMAP host\. ` %u ` stands for the user name\. DAVx5 looks for
+DAV base URLs by IMAP host\. ` %u ` stands for the user name, and ` %i ` for an
+account ID that is looked up under the user name on every run\. DAVx5 looks for
 calendars and contacts from the first URL\. Each later one is used only for
 what the earlier ones lack, and becomes a DAVx5 account of its own\.
 
@@ -2362,15 +2363,15 @@ attribute set of list of string
     "https://icloud.com/"
   ];
   "imap.zoho.com" = [
-    "https://calendar.zoho.com/caldav/"
+    "https://calendar.zoho.com/caldav/%i/events/"
     "https://contacts.zoho.com/"
   ];
   "imap.zoho.eu" = [
-    "https://calendar.zoho.eu/caldav/"
+    "https://calendar.zoho.eu/caldav/%i/events/"
     "https://contacts.zoho.eu/"
   ];
   "imap.zoho.in" = [
-    "https://calendar.zoho.in/caldav/"
+    "https://calendar.zoho.in/caldav/%i/events/"
     "https://contacts.zoho.in/"
   ];
 }

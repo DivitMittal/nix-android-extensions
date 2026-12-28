@@ -31,7 +31,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
 import deploy
@@ -47,6 +47,8 @@ SERVICES = {
     "carddav": ("contacts", f"{CARD}addressbook", f"{CARD}addressbook-home-set", "addressbook"),
     "caldav": ("calendars", f"{CAL}calendar", f"{CAL}calendar-home-set", "calendar-access"),
 }
+# In a URL, stands for the account ID a server keeps its calendars under (Zoho).
+ACCOUNT_ID = "%i"
 MAX_REDIRECTS = 5
 REDIRECTS = (301, 302, 307, 308)
 
@@ -55,6 +57,9 @@ class HttpError(RuntimeError):
     def __init__(self, status):
         super().__init__(f"HTTP {status}")
         self.status = status
+
+
+FAILURES = (RuntimeError, OSError, http.client.HTTPException, ET.ParseError)
 
 
 class Dav:
@@ -163,12 +168,12 @@ def initial_paths(host, service):
 def discover(dav, base, service, lookup=initial_paths):
     """What DAVx5 would find for `service`: a dict, or None. HTTP errors land in `errors`."""
     _, kind, home_set, capability = SERVICES[service]
-    found = {"principal": None, "homes": set(), "errors": []}
+    found = {"principal": None, "homes": set(), "collections": set(), "errors": []}
 
     def attempt(step, *args):
         try:
             return step(*args)
-        except (HttpError, RuntimeError, OSError, http.client.HTTPException, ET.ParseError) as error:
+        except FAILURES as error:
             found["errors"].append(str(error))
             return None
 
@@ -194,7 +199,7 @@ def discover(dav, base, service, lookup=initial_paths):
             principal = href
         found["homes"] |= {slash(urljoin(answer[0], h)) for h in hrefs(values.get(home_set))}
         if kind in types:
-            found["homes"].add(slash(href))
+            found["collections"].add(slash(href))
         if principal and provides(principal):
             found["principal"] = principal
 
@@ -215,15 +220,37 @@ def discover(dav, base, service, lookup=initial_paths):
 
 
 def usable(found):
-    return bool(found["principal"] or found["homes"])
+    return bool(found["principal"] or found["homes"] or found["collections"])
+
+
+def needs_tick(found):
+    """True when DAVx5 only knows the collection itself: `preselect` works on listed ones."""
+    return not (found["principal"] or found["homes"])
+
+
+def resolve(dav, url, username):
+    """Fill in the account ID. Zoho lists it under the user name, and nowhere under /caldav/.
+
+    The ID identifies the account, so it is looked up on every run and never printed.
+    """
+    before, marker, _ = url.partition(ACCOUNT_ID)
+    if not marker:
+        return url
+    _, answer = dav.propfind(f"{before}{quote(username, safe='@')}/", 1, f"{DAV}resourcetype", f"{DAV}displayname")
+    words = [part for href, _ in answer for part in urlsplit(href).path.split("/")]
+    words += [text.strip() for _, values in answer for node in values.values() for text in node.itertext()]
+    found = next((word for word in words if re.fullmatch(r"[0-9A-Za-z]{32}", word)), None)
+    if not found:
+        raise RuntimeError("the server did not list an account ID")
+    return url.replace(ACCOUNT_ID, found)
 
 
 def collections(dav, found):
-    """(readable, writable) collections in the home sets; writable as the server reports it."""
+    """(readable, writable) collections; writable as the server reports it."""
     kind = SERVICES[found["service"]][1]
     readable, writable = set(), set()
-    for home in found["homes"]:
-        _, answer = dav.propfind(home, 1, f"{DAV}resourcetype", f"{DAV}current-user-privilege-set")
+    for url, depth in [*((home, 1) for home in found["homes"]), *((one, 0) for one in found["collections"])]:
+        _, answer = dav.propfind(url, depth, f"{DAV}resourcetype", f"{DAV}current-user-privilege-set")
         for href, values in answer:
             if kind not in {node.tag for node in values.get(f"{DAV}resourcetype", ())}:
                 continue
@@ -266,7 +293,13 @@ def survey(accounts, client=Dav, lookup=initial_paths):
             missing.append(f"{name} (no password)")
             continue
         dav = client(account["username"], password, [urlsplit(url).hostname for url in account["urls"]])
-        for base in account["urls"]:
+        for template in account["urls"]:
+            host = urlsplit(template).hostname
+            try:
+                base = resolve(dav, template, account["username"])
+            except FAILURES as error:
+                print(f"{name}: {host}: no account ID ({error})")
+                continue
             services, report = [], []
             for service in list(wanted):
                 word = SERVICES[service][0]
@@ -279,9 +312,9 @@ def survey(accounts, client=Dav, lookup=initial_paths):
                 try:
                     readable, writable = collections(dav, found)
                     report.append(f"{readable} {word}, {writable} writable")
-                except (RuntimeError, OSError, http.client.HTTPException, ET.ParseError) as error:
+                except FAILURES as error:
                     report.append(f"{word} found but not listed ({error})")
-            print(f"{name}: {urlsplit(base).hostname}: {'; '.join(report)}")
+            print(f"{name}: {host}: {'; '.join(report)}")
             if services:
                 logins.append((account, password, base, services))
             if not wanted:
@@ -319,7 +352,8 @@ def device_services(device, package):
 def is_stored(services, stored):
     """True when DAVx5 already syncs every service this login offers."""
     return all(
-        any((found["service"], normalize(url)) in stored for url in [found["principal"], *found["homes"]] if url)
+        any((found["service"], normalize(url)) in stored
+            for url in [found["principal"], *found["homes"], *found["collections"]] if url)
         for found in services
     )
 
@@ -383,10 +417,11 @@ def reconcile(device, manifest, apply, timeout=300, client=Dav, lookup=initial_p
             if prefs.merge(prefs.read(device, path), settings)[0]:
                 raise RuntimeError("DAVx5 preferences did not match after writing")
 
-    pending = []
+    pending, first = [], {}
     stored = device_services(device, package)
     logins, failed = survey(manifest["accounts"], client, lookup)
     for account, password, base, services in logins:
+        first.setdefault(account["name"], base)
         if is_stored(services, stored):
             print(f"{account['name']}: already in DAVx5")
         else:
@@ -397,11 +432,13 @@ def reconcile(device, manifest, apply, timeout=300, client=Dav, lookup=initial_p
         for account, password, base, services in pending:
             name = account["name"]
             # DAVx5 suggests the same account name for every URL of an account and wants it unique.
-            rename = "" if base == account["urls"][0] else "add a word to the account name if it is taken, "
+            rename = "" if first[name] == base else "add a word to the account name if it is taken, "
             print(f"{name}: on the phone, tap Login, dismiss any offer to save the password, {rename}then tap Finish")
             open_login(device, package, base, account["username"], password)
             if wait_until_stored(device, package, services, timeout):
                 print(f"{name}: added")
+                for found in filter(needs_tick, services):
+                    print(f"{name}: tick its {SERVICES[found['service']][0]} in DAVx5 to start syncing them")
             else:
                 failed.append(name)
                 print(f"{name}: not added")

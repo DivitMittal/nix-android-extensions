@@ -24,7 +24,7 @@ ______________________________________________________________________
 [nix-android](https://github.com/devindudeman/nix-android) converges what an
 unprivileged `adb shell` can reach. These modules extend the same option tree to
 state with no management API: private app stores, root-manager policy, hook
-frameworks and media-indexed storage. 21 modules over a shared base, 215 device-free tests.
+frameworks and media-indexed storage. 21 modules over a shared base, 221 device-free tests.
 
 | Domain | Coverage |
 | --- | --- |

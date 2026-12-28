@@ -245,6 +245,83 @@ class SurveyTests(unittest.TestCase):
             davx5.read_password(account(passwordCommand=["no-such-password-helper"]))
 
 
+class AccountIdTests(unittest.TestCase):
+    """Calendars under an account ID, laid out as Zoho does. The IDs are made up."""
+
+    ID = "0123456789abcdef0123456789abcdef"
+    URLS = [ROOT + "/caldav/%i/events/", ROOT + "/contacts/"]
+
+    def server(self, listing, status=207):
+        events = f"{ROOT}/caldav/{self.ID}/events/"
+
+        class Zoho(FakeDav):
+            asked = []
+
+            def send(self, method, url, headers, body):
+                self.asked.append((url, headers.get("Depth")))
+                if url == f"{ROOT}/caldav/{USER}/":
+                    return status, {}, multistatus(*listing) if status == 207 else b""
+                if url == events:
+                    return 207, {}, multistatus((events.removeprefix(ROOT), CALENDAR + WRITE))
+                if "/caldav" in url or "well-known" in url:
+                    return 400, {}, b""
+                if method == "OPTIONS":
+                    return 200, {"dav": "addressbook"}, b""
+                return super().send(method, url, headers, body)
+
+        return Zoho
+
+    def survey(self, server):
+        return quiet(davx5.survey, [account(urls=self.URLS)], server, no_dns)
+
+    def test_id_is_looked_up_and_never_printed(self):
+        for listing in (
+            [(f"/caldav/{USER}/", ""), (f"/caldav/{self.ID}/", "")],
+            [(f"/caldav/{USER}/", ""), (f"/caldav/{USER}/{self.ID}/events/", "")],
+            [(f"/caldav/{USER}/", f"<displayname>{self.ID}</displayname>")],
+        ):
+            server = self.server(listing)
+            (logins, missing), output = self.survey(server)
+            self.assertIn((f"{ROOT}/caldav/{USER}/", "1"), server.asked)
+            self.assertEqual([base for _, _, base, _ in logins], [f"{ROOT}/caldav/{self.ID}/events/", self.URLS[1]])
+            self.assertEqual(missing, [])
+            self.assertIn("1 calendars, 1 writable", output)
+            self.assertNotIn(self.ID, output)
+            self.assertNotIn(USER, output)
+
+    def test_without_an_id_contacts_still_work(self):
+        for server in (self.server([(f"/caldav/{USER}/", "")]), self.server([], status=400)):
+            (logins, missing), output = self.survey(server)
+            self.assertEqual([base for _, _, base, _ in logins], self.URLS[1:])
+            self.assertEqual(missing, ["personal calendars"])
+            self.assertIn("no account ID (", output)
+
+    def test_only_a_plain_id_reaches_the_url(self):
+        for listed in ("../../evil", "0123456789abcdef0123456789abcde", self.ID + "0", "0123456789abcdef?123456789abcdef"):
+            dav = self.server([(f"/caldav/{listed}/", "")])(USER, PASSWORD, [HOST])
+            with self.assertRaisesRegex(RuntimeError, "account ID"):
+                davx5.resolve(dav, self.URLS[0], USER)
+
+    def test_the_lookup_keeps_the_password_with_the_provider(self):
+        sent = []
+
+        class Moved(davx5.Dav):
+            def send(self, method, url, headers, body):
+                sent.append(davx5.urlsplit(url).hostname)
+                return 302, {"location": "https://evil.net/"}, b""
+
+        with self.assertRaisesRegex(RuntimeError, "refused to send the password to evil.net"):
+            davx5.resolve(Moved(USER, PASSWORD, [HOST]), self.URLS[0], USER)
+        self.assertEqual(sent, [HOST])
+
+    def test_other_urls_need_no_lookup(self):
+        self.assertEqual(davx5.resolve(None, ROOT + "/cal/", USER), ROOT + "/cal/")
+
+    def test_davx5_cannot_preselect_a_calendar_it_was_pointed_at(self):
+        (logins, _), _ = self.survey(self.server([(f"/caldav/{self.ID}/", "")]))
+        self.assertEqual([[davx5.needs_tick(f) for f in found] for *_, found in logins], [[True], [False]])
+
+
 class StoredTests(unittest.TestCase):
     def test_every_service_must_be_stored(self):
         services = [davx5.discover(FakeDav(USER, PASSWORD, [HOST]), ROOT + "/cal/", s, no_dns) for s in davx5.SERVICES]
