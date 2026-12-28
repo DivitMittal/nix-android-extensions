@@ -156,7 +156,7 @@ in {
     }
     // lib.optionalAttrs kernelsu {
       rootGrants = nullOr packages "Packages allowed root in the KernelSU manager; every other app is revoked. `com.android.shell` is never touched.";
-      hiding = nullOr settings "ksud features, susfs4ksu config keys and paths that must be absent.";
+      hiding = nullOr settings "ksud features, susfs4ksu config keys, boot-state spoofing (`bootState` with `cmdline`, `bootconfig`, and `uidScheme`), and paths that must be absent.";
     };
 
   config = mkIf cfg.enable {

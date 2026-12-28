@@ -808,6 +808,11 @@ FEATURE = re.compile(r"[a-z_]+")
 SUSFS_KEY = re.compile(r"[a-z_]+")
 SUSFS_VALUE = re.compile(r"[0-9]+|'[A-Za-z0-9 #:._-]*'")
 ABSENT_PATH = re.compile(r"/data/adb/[A-Za-z0-9._/-]+")
+BOOT_STATE_SCRIPT = "/data/adb/service.d/extensions-boot-state.sh"
+BOOT_STATE_DIR = "/data/adb/susfs4ksu"
+BOOT_STATE_FIELDS = frozenset({"cmdline", "bootconfig", "uidScheme"})
+BOOT_STATE_KEY = re.compile(r"[a-zA-Z0-9_.]+")
+BOOT_STATE_VALUE = re.compile(r"[A-Za-z0-9_.-]+")
 
 
 def feature_value(device, name):
@@ -843,6 +848,120 @@ def ensure_shell_grant(device, apply):
         after = profile(device, "com.android.shell")
         if not (after.get("allow_su") and after.get("stored")):
             raise RuntimeError("com.android.shell: root grant did not take effect")
+    return True
+
+
+def _boot_state_map(raw):
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        key: value for key, value in raw.items()
+        if isinstance(key, str) and BOOT_STATE_KEY.fullmatch(key)
+        and isinstance(value, str) and BOOT_STATE_VALUE.fullmatch(value) and len(value) <= 128
+    }
+
+
+def _boot_state_uid_scheme(boot_state):
+    uid_scheme = boot_state.get("uidScheme", 4)
+    if type(uid_scheme) is int and uid_scheme in range(5):
+        return uid_scheme
+    return 4
+
+
+def _invalid_boot_state_entries(raw):
+    return [
+        key if isinstance(key, str) else "bootState"
+        for key, value in raw.items()
+        if not (isinstance(key, str) and BOOT_STATE_KEY.fullmatch(key)
+                and isinstance(value, str) and BOOT_STATE_VALUE.fullmatch(value) and len(value) <= 128)
+    ]
+
+
+def boot_state_script(boot_state):
+    # service.d runs after /data is mounted and before boot-completed; do not wait for apps.
+    if not boot_state or not isinstance(boot_state, dict):
+        return ""
+    cmdline = _boot_state_map(boot_state.get("cmdline"))
+    bootconfig = _boot_state_map(boot_state.get("bootconfig"))
+    if not cmdline and not bootconfig:
+        return ""
+    uid_scheme = _boot_state_uid_scheme(boot_state)
+    lines = [
+        "#!/system/bin/sh",
+        "# Managed by nix-android-extensions (extensions.kernelsu.hiding.bootState). Do not edit.",
+        f"DIR={BOOT_STATE_DIR}",
+        'mkdir -p "$DIR"',
+        "if command -v ksu_susfs >/dev/null 2>&1; then",
+        "  SUSFS=$(command -v ksu_susfs)",
+        "else",
+        "  SUSFS=/data/adb/ksu/bin/ksu_susfs",
+        "fi",
+    ]
+    if cmdline:
+        lines += [
+            "set -f",
+            "cmdline=$(cat /proc/cmdline)",
+            'out=""',
+            "for tok in $cmdline; do",
+            "  key=${tok%%=*}",
+            '  case "$key" in',
+        ]
+        for key, value in sorted(cmdline.items()):
+            lines.append(f'    "{key}") tok="{key}={value}" ;;')
+        lines += [
+            "  esac",
+            '  out="${out:+$out }$tok"',
+            "done",
+            "set +f",
+            'printf "%s\\n" "$out" > "$DIR/cmdline.tmp"',
+            'mv "$DIR/cmdline.tmp" "$DIR/cmdline"',
+            'chmod 0644 "$DIR/cmdline"',
+            'chcon u:object_r:system_file:s0 "$DIR/cmdline" 2>/dev/null || true',
+            f'"$SUSFS" add_open_redirect /proc/cmdline "$DIR/cmdline" {uid_scheme}',
+        ]
+    if bootconfig:
+        lines += [
+            "if [ -e /proc/bootconfig ]; then",
+            '  while IFS= read -r line || [ -n "$line" ]; do',
+            '    key=$(printf "%s" "${line%%=*}" | tr -d " \\t")',
+            '    case "$key" in',
+        ]
+        for key, value in sorted(bootconfig.items()):
+            lines.append(f'      "{key}") line=\'{key} = "{value}"\' ;;')
+        lines += [
+            "    esac",
+            '    printf "%s\\n" "$line"',
+            '  done < /proc/bootconfig > "$DIR/bootconfig.tmp"',
+            '  mv "$DIR/bootconfig.tmp" "$DIR/bootconfig"',
+            '  chmod 0644 "$DIR/bootconfig"',
+            '  chcon u:object_r:system_file:s0 "$DIR/bootconfig" 2>/dev/null || true',
+            '  "$SUSFS" set_cmdline_or_bootconfig "$DIR/bootconfig"',
+            "fi",
+        ]
+    return "".join(f"{line}\n" for line in lines)
+
+
+def reconcile_boot_state(device, boot_state, apply):
+    expected = boot_state_script(boot_state)
+    current = deploy.root_shell(device, "sh", "-c", f"cat {BOOT_STATE_SCRIPT} 2>/dev/null || true")
+    if current.strip() == expected.strip():
+        print("boot state script: match")
+        return False
+    print("boot state script: " + ("update" if expected else "remove"))
+    if not apply:
+        return True
+    if not expected:
+        deploy.root_shell(device, "rm", "-f", BOOT_STATE_SCRIPT)
+        return True
+    remote = "/data/local/tmp/extensions-boot-state.sh"
+    with tempfile.TemporaryDirectory(prefix="ksu-") as directory:
+        local = Path(directory) / "extensions-boot-state.sh"
+        local.write_text(expected, encoding="utf-8")
+        device.adb("push", str(local), remote)
+    deploy.root_shell(device, "sh", "-c", (
+        f"set -e; mkdir -p {BOOT_STATE_SCRIPT.rsplit('/', 1)[0]}; cat {remote} > {BOOT_STATE_SCRIPT}; "
+        f"rm -f {remote}; chmod 755 {BOOT_STATE_SCRIPT}; sh {BOOT_STATE_SCRIPT}"
+    ))
     return True
 
 
@@ -887,6 +1006,9 @@ def reconcile_hiding(device, hiding, apply):
             if any(after.get(k) != v for k, v in drift.items()):
                 raise RuntimeError("susfs config did not take the declared values")
 
+    if reconcile_boot_state(device, hiding.get("bootState") or {}, apply):
+        pending = True
+
     for path in hiding.get("absentPaths", []):
         present = deploy.root_shell(device, "sh", "-c", f"[ -e {path} ] && echo yes || echo no")
         if present != "yes":
@@ -908,6 +1030,24 @@ def read_hiding(path):
     bad = [k for k, v in hiding.get("features", {}).items() if not FEATURE.fullmatch(k) or v not in (0, 1)]
     bad += [k for k, v in hiding.get("susfs", {}).items() if not SUSFS_KEY.fullmatch(k) or not SUSFS_VALUE.fullmatch(v)]
     bad += [p for p in hiding.get("absentPaths", []) if not ABSENT_PATH.fullmatch(p) or ".." in p]
+    if "bootState" in hiding:
+        boot_state = hiding["bootState"]
+        if not isinstance(boot_state, dict):
+            bad.append("bootState")
+        else:
+            bad += [f"bootState.{k}" for k in boot_state if k not in BOOT_STATE_FIELDS]
+            for name in ("cmdline", "bootconfig"):
+                raw = boot_state.get(name, {})
+                if raw is None:
+                    continue
+                if not isinstance(raw, dict):
+                    bad.append(f"bootState.{name}")
+                else:
+                    bad += _invalid_boot_state_entries(raw)
+            if "uidScheme" in boot_state and (
+                type(boot_state["uidScheme"]) is not int or boot_state["uidScheme"] not in range(5)
+            ):
+                bad.append("uidScheme")
     if bad:
         raise ValueError(f"Invalid hiding declaration: {sorted(bad)}")
     return hiding
@@ -951,7 +1091,7 @@ def main():
     parser.add_argument("--identity", action="append", default=[], metavar="PROP=VALUE", help="getprop value the device must report (repeatable, at least one)")
     parser.add_argument("--root", type=Path, help="JSON list of packages allowed root; all others are revoked")
     parser.add_argument("--detach", type=Path, help="JSON list of packages zygisk-detach hides from Play Store (also Aurora's blacklist)")
-    parser.add_argument("--hiding", type=Path, help="JSON of ksud features, susfs4ksu config keys and paths that must be absent")
+    parser.add_argument("--hiding", type=Path, help="JSON of ksud features, susfs4ksu config keys, boot-state spoofing and paths that must be absent")
     parser.add_argument("--duck", type=Path, help="JSON of DuckUSB config keys and targets")
     parser.add_argument("--hma", type=Path, help="JSON of HMA-OSS config keys and per-app scope")
     parser.add_argument("--nuke", type=Path, help="JSON list of system packages System App Nuker removes")

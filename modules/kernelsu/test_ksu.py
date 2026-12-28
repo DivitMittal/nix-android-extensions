@@ -295,8 +295,11 @@ class KsuTests(unittest.TestCase):
         hiding = {"features": {"kernel_umount": 1}, "susfs": {"spoof_uname": "1"}, "absentPaths": ["/data/adb/modules/disable"]}
 
         def shell(_device, *args):
+            joined = " ".join(args)
             if args[0] == "cat":
                 return "spoof_uname=0\nkernel_version='default'"
+            if "extensions-boot-state.sh" in joined:
+                return ""
             return "yes"
 
         output = io.StringIO()
@@ -307,7 +310,11 @@ class KsuTests(unittest.TestCase):
         self.assertIn("susfs spoof_uname: 0 -> 1", output.getvalue())
         self.assertIn("remove /data/adb/modules/disable", output.getvalue())
         with patch("ksu.ksu", return_value="Value: 1"), \
-             patch("ksu.deploy.root_shell", side_effect=lambda _d, *a: "spoof_uname=1" if a[0] == "cat" else "no"), \
+             patch("ksu.deploy.root_shell", side_effect=lambda _d, *a: (
+                 "spoof_uname=1" if a[0] == "cat"
+                 else "" if "extensions-boot-state.sh" in " ".join(a)
+                 else "no"
+             )), \
              redirect_stdout(io.StringIO()):
             self.assertEqual(ksu.reconcile_hiding(device, hiding, False), 0)
         with tempfile.TemporaryDirectory() as directory:
@@ -316,11 +323,143 @@ class KsuTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ksu.read_hiding(path)
 
+    def test_boot_state_script_empty_when_disabled(self):
+        self.assertEqual(ksu.boot_state_script({}), "")
+        self.assertEqual(ksu.boot_state_script(None), "")
+        self.assertEqual(ksu.boot_state_script({"cmdline": {}, "bootconfig": {}}), "")
+        self.assertEqual(ksu.boot_state_script({"uidScheme": 4}), "")
+
+    def test_boot_state_script_rewrites_keys_and_calls_susfs(self):
+        boot_state = {
+            "cmdline": {
+                "oplusboot.verifiedbootstate": "green",
+                "androidboot.vbmeta.device_state": "locked",
+            },
+            "bootconfig": {
+                "androidboot.verifiedbootstate": "green",
+                "androidboot.vbmeta.device_state": "locked",
+                "androidboot.vbmeta.size": "15744",
+            },
+            "uidScheme": 2,
+        }
+        script = ksu.boot_state_script(boot_state)
+        self.assertTrue(script.startswith("#!/system/bin/sh\n"))
+        self.assertIn(
+            "# Managed by nix-android-extensions (extensions.kernelsu.hiding.bootState). Do not edit.",
+            script,
+        )
+        self.assertNotIn("sys.boot_completed", script)
+        self.assertIn("command -v ksu_susfs", script)
+        self.assertIn("/data/adb/ksu/bin/ksu_susfs", script)
+        self.assertIn(ksu.BOOT_STATE_DIR, script)
+        self.assertIn('"oplusboot.verifiedbootstate") tok="oplusboot.verifiedbootstate=green" ;;', script)
+        self.assertIn('"androidboot.vbmeta.device_state") tok="androidboot.vbmeta.device_state=locked" ;;', script)
+        self.assertIn("chmod 0644", script)
+        self.assertIn("chcon u:object_r:system_file:s0", script)
+        self.assertIn('"$SUSFS" add_open_redirect /proc/cmdline "$DIR/cmdline" 2', script)
+        self.assertIn('"androidboot.verifiedbootstate") line=\'androidboot.verifiedbootstate = "green"\' ;;', script)
+        self.assertIn('"androidboot.vbmeta.size") line=\'androidboot.vbmeta.size = "15744"\' ;;', script)
+        self.assertIn('"$SUSFS" set_cmdline_or_bootconfig "$DIR/bootconfig"', script)
+        self.assertIn("[ -e /proc/bootconfig ]", script)
+        defaulted = ksu.boot_state_script({"cmdline": {"androidboot.vbmeta.device_state": "locked"}})
+        self.assertIn('"$SUSFS" add_open_redirect /proc/cmdline "$DIR/cmdline" 4', defaulted)
+        self.assertNotIn("set_cmdline_or_bootconfig", defaulted)
+        # Generated scripts (including shell reserved words like `esac`) parse cleanly under sh.
+        reserved = ksu.boot_state_script({"cmdline": {"esac": "green"}, "bootconfig": {"esac": "locked"}})
+        for candidate in (script, defaulted, reserved):
+            check = subprocess.run(["sh", "-n"], input=candidate, text=True, capture_output=True, check=False)
+            self.assertEqual(check.returncode, 0, check.stderr)
+
+    def test_read_hiding_rejects_invalid_boot_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "hiding.json"
+            valid = {
+                "bootState": {
+                    "cmdline": {"oplusboot.verifiedbootstate": "green"},
+                    "bootconfig": {"androidboot.vbmeta.size": "15744"},
+                    "uidScheme": 4,
+                }
+            }
+            path.write_text(json.dumps(valid), encoding="utf-8")
+            self.assertEqual(ksu.read_hiding(path)["bootState"]["uidScheme"], 4)
+            for payload in (
+                {"bootState": "green"},
+                {"bootState": None},
+                {"bootState": {"cmdLine": {"androidboot.vbmeta.device_state": "locked"}}},
+                {"bootState": {"cmdline": {"bad key": "green"}}},
+                {"bootState": {"cmdline": {"androidboot.vbmeta.device_state": "locked; rm"}}},
+                {"bootState": {"bootconfig": {"androidboot.vbmeta.size": "x" * 129}}},
+                {"bootState": {"cmdline": {"androidboot.vbmeta.device_state": 1}}},
+                {"bootState": {"uidScheme": 5}},
+                {"bootState": {"uidScheme": True}},
+                {"bootState": {"uidScheme": "4"}},
+                {"bootState": {"uidScheme": -1}},
+                {"bootState": {"cmdline": ["androidboot.vbmeta.device_state=locked"]}},
+            ):
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    ksu.read_hiding(path)
+
+    def test_reconcile_hiding_boot_state_plan_and_apply(self):
+        device = FakeDevice([])
+        boot_state = {
+            "cmdline": {"oplusboot.verifiedbootstate": "green"},
+            "bootconfig": {"androidboot.verifiedbootstate": "green"},
+            "uidScheme": 4,
+        }
+        hiding = {"bootState": boot_state}
+        expected = ksu.boot_state_script(boot_state)
+        output = io.StringIO()
+        with patch("ksu.deploy.root_shell", return_value=""), redirect_stdout(output):
+            self.assertEqual(ksu.reconcile_hiding(device, hiding, False), 3)
+        self.assertIn("boot state script: update", output.getvalue())
+        self.assertFalse(any(command[0] == "adb" and "push" in command for command in device.commands))
+
+        def apply_shell(_device, *args):
+            joined = " ".join(args)
+            if "cat" in joined and ksu.BOOT_STATE_SCRIPT in joined:
+                return ""
+            return ""
+
+        pushed_text = []
+        original_adb = device.adb
+
+        def capturing_adb(*args):
+            if args[:1] == ("push",):
+                pushed_text.append(Path(args[1]).read_text(encoding="utf-8"))
+            return original_adb(*args)
+
+        device.adb = capturing_adb
+        output = io.StringIO()
+        with patch("ksu.deploy.root_shell", side_effect=apply_shell) as shell, redirect_stdout(output):
+            self.assertEqual(ksu.reconcile_hiding(device, hiding, True), 0)
+        self.assertIn("boot state script: update", output.getvalue())
+        self.assertIn("hiding: applied", output.getvalue())
+        self.assertNotIn("hiding: match", output.getvalue())
+        self.assertTrue(any(command[0] == "adb" and command[1] == "push" for command in device.commands))
+        install = [call.args for call in shell.call_args_list if len(call.args) > 3 and "chmod 755" in call.args[-1]]
+        self.assertTrue(install)
+        self.assertIn(f"sh {ksu.BOOT_STATE_SCRIPT}", install[0][-1])
+        self.assertEqual(pushed_text, [expected])
+
+        matched = io.StringIO()
+        with patch("ksu.deploy.root_shell", return_value=expected), redirect_stdout(matched):
+            self.assertEqual(ksu.reconcile_hiding(device, hiding, False), 0)
+        self.assertIn("boot state script: match", matched.getvalue())
+
+        output = io.StringIO()
+        with patch("ksu.deploy.root_shell", return_value=expected) as shell, redirect_stdout(output):
+            self.assertEqual(ksu.reconcile_hiding(device, {"bootState": {}}, True), 0)
+        self.assertIn("boot state script: remove", output.getvalue())
+        self.assertIn("hiding: applied", output.getvalue())
+        shell.assert_any_call(device, "rm", "-f", ksu.BOOT_STATE_SCRIPT)
+
     def test_adb_root_off_stores_shell_grant_first(self):
         device = FakeDevice([])
         output = io.StringIO()
         with patch("ksu.ksu", return_value="Value: 0"), \
              patch("ksu.profile", return_value={"key": "com.android.shell", "allow_su": False, "stored": False}), \
+             patch("ksu.deploy.root_shell", return_value=""), \
              redirect_stdout(output):
             self.assertEqual(ksu.reconcile_hiding(device, {"features": {"adb_root": 0}}, False), 3)
         self.assertIn("com.android.shell: store root grant", output.getvalue())
