@@ -2735,7 +2735,7 @@ null
 
 
 
-ksud features, susfs4ksu config keys and paths that must be absent\.
+ksud features, susfs4ksu config keys, boot-state spoofing (` bootState ` with ` cmdline `, ` bootconfig `, and ` uidScheme `), and paths that must be absent\.
 
 
 
