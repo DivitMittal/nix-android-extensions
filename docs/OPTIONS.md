@@ -2362,15 +2362,15 @@ attribute set of list of string
     "https://icloud.com/"
   ];
   "imap.zoho.com" = [
-    "https://calendar.zoho.com/caldav"
+    "https://calendar.zoho.com/caldav/"
     "https://contacts.zoho.com/"
   ];
   "imap.zoho.eu" = [
-    "https://calendar.zoho.eu/caldav"
+    "https://calendar.zoho.eu/caldav/"
     "https://contacts.zoho.eu/"
   ];
   "imap.zoho.in" = [
-    "https://calendar.zoho.in/caldav"
+    "https://calendar.zoho.in/caldav/"
     "https://contacts.zoho.in/"
   ];
 }

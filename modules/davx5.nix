@@ -82,10 +82,11 @@ in {
           "https://www.googleapis.com/carddav/v1/principals/%u"
         ];
         "imap.mail.me.com" = ["https://icloud.com/"];
-        # Zoho redirects /.well-known/caldav to a port that may not answer.
-        "imap.zoho.com" = ["https://calendar.zoho.com/caldav" "https://contacts.zoho.com/"];
-        "imap.zoho.eu" = ["https://calendar.zoho.eu/caldav" "https://contacts.zoho.eu/"];
-        "imap.zoho.in" = ["https://calendar.zoho.in/caldav" "https://contacts.zoho.in/"];
+        # Zoho redirects /.well-known/caldav, and /caldav without the slash, to a port
+        # that may not answer.
+        "imap.zoho.com" = ["https://calendar.zoho.com/caldav/" "https://contacts.zoho.com/"];
+        "imap.zoho.eu" = ["https://calendar.zoho.eu/caldav/" "https://contacts.zoho.eu/"];
+        "imap.zoho.in" = ["https://calendar.zoho.in/caldav/" "https://contacts.zoho.in/"];
       };
       example = {"imap.example.com" = ["https://dav.example.com/%u/"];};
       description = ''
