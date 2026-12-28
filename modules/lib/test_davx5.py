@@ -119,6 +119,22 @@ class DiscoveryTests(unittest.TestCase):
         self.assertFalse(davx5.usable(found))
         self.assertIn("HTTP 401", found["errors"])
 
+    def test_discovery_does_not_probe_the_same_url_twice(self):
+        for base, expected in (
+            (ROOT + "/one/events/", [ROOT + "/one/events/", ROOT + "/.well-known/caldav", ROOT + "/"]),
+            (ROOT + "/", [ROOT + "/", ROOT + "/.well-known/caldav"]),
+        ):
+            probed = []
+
+            class Recorder(davx5.Dav):
+                def send(self, method, url, headers, body):
+                    probed.append(url)
+                    return 404, {}, b""
+
+            lookup = lambda *_: [ROOT + "/.well-known/caldav", ROOT + "/"]
+            davx5.discover(Recorder(USER, PASSWORD, [HOST]), base, "caldav", lookup)
+            self.assertEqual(probed, expected)
+
 
 class GuardTests(unittest.TestCase):
     """The password must not follow a server to another provider."""

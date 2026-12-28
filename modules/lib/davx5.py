@@ -204,9 +204,16 @@ def discover(dav, base, service, lookup=initial_paths):
             found["principal"] = principal
 
     host = urlsplit(base).hostname
+    tried = {base}
     if not found["principal"]:
-        found["principal"] = current_principal(urljoin(base, f"/.well-known/{service}"))
+        well_known = urljoin(base, f"/.well-known/{service}")
+        if well_known not in tried:
+            tried.add(well_known)
+            found["principal"] = current_principal(well_known)
     for url in () if found["principal"] else lookup(host, service):
+        if url in tried:
+            continue
+        tried.add(url)
         found["principal"] = current_principal(url)
         if found["principal"]:
             break
