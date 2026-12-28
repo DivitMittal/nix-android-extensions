@@ -2084,6 +2084,226 @@ attribute set of anything
 
 
 
+## extensions\.davx5\.enable
+
+
+
+Whether to enable DAVx5 accounts for calendars and contacts\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.package
+
+
+
+Android package name\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"at.bitfire.davdroid"
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.accounts
+
+
+
+home-manager ` accounts.email.accounts `\. Those with an app password and a known server are added\.
+
+
+
+*Type:*
+lazy attribute set of raw value
+
+
+
+*Default:*
+
+```nix
+config.extensions.thunderbird.accounts
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.identity
+
+
+
+getprop values the connected device must report\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+config.extensions.identity
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.passwordCommand
+
+
+
+Command that prints an account’s app password on its first line, given the
+account name\. It runs on the controller, which must be able to find it\.
+
+
+
+*Type:*
+function that evaluates to a(n) list of string
+
+
+
+*Default:*
+
+```nix
+name: cfg.accounts.${name}.passwordCommand
+```
+
+
+
+*Example:*
+
+```nix
+name: ["pass" "email/${name}"]
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.preselect
+
+
+
+Collections DAVx5 starts syncing when it first sees them: the account’s own,
+all of them, or none\. Ones already seen keep the choice made in the app\.
+
+
+
+*Type:*
+one of “none”, “personal”, “all”
+
+
+
+*Default:*
+
+```nix
+"personal"
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
+## extensions\.davx5\.servers
+
+
+
+DAV base URLs by IMAP host\. ` %u ` stands for the user name\. DAVx5 looks for
+calendars and contacts from the first URL\. Each later one is used only for
+what the earlier ones lack, and becomes a DAVx5 account of its own\.
+
+
+
+*Type:*
+attribute set of list of string
+
+
+
+*Default:*
+
+```nix
+{
+  "imap.gmail.com" = [
+    "https://www.google.com/calendar/dav/%u/user"
+    "https://www.googleapis.com/carddav/v1/principals/%u"
+  ];
+  "imap.mail.me.com" = [
+    "https://icloud.com/"
+  ];
+  "imap.zoho.com" = [
+    "https://calendar.zoho.com/"
+    "https://contacts.zoho.com/"
+  ];
+  "imap.zoho.eu" = [
+    "https://calendar.zoho.eu/"
+    "https://contacts.zoho.eu/"
+  ];
+  "imap.zoho.in" = [
+    "https://calendar.zoho.in/"
+    "https://contacts.zoho.in/"
+  ];
+}
+```
+
+
+
+*Example:*
+
+```nix
+{
+  "imap.example.com" = [
+    "https://dav.example.com/%u/"
+  ];
+}
+```
+
+*Declared by:*
+ - [modules/davx5\.nix](https://github.com/DivitMittal/nix-android-extensions/blob/main/modules/davx5.nix)
+
+
+
 ## extensions\.enforcedoze\.enable
 
 
@@ -2353,8 +2573,6 @@ null
 
 ## extensions\.kernelsu\.detach
 
-
-
 Packages zygisk-detach hides from Play Store updates, written exactly\. The same list becomes Aurora Store’s update blacklist\.
 
 
@@ -2496,6 +2714,8 @@ config.extensions.identity
 
 
 ## extensions\.kernelsu\.modules
+
+
 
 KernelSU modules by ID; each name must equal the zip’s module\.prop ` id= `\.
 
@@ -4836,8 +5056,6 @@ app packages named in patches
 
 ## extensions\.ntfy\.enable
 
-
-
 Whether to enable declarative ntfy settings and topic subscriptions\.
 
 
@@ -5052,6 +5270,8 @@ config.extensions.ntfy.defaultBaseUrl
 
 
 ## extensions\.ntfy\.subscriptions\.\*\.dedicatedChannels
+
+
 
 Create dedicated Android notification channels for this topic\.
 
@@ -7375,8 +7595,6 @@ config.extensions.identity
 
 ## extensions\.xgesture\.multitouch
 
-
-
 SharedPreferences keys merged into ` multitouch_gesture_settings.xml `\.
 
 
@@ -7562,6 +7780,8 @@ null
 
 
 ## extensions\.xgesture\.triggers\.bottom\.\<name>\.alignOppositeGestures
+
+
 
 Share gesture bindings with the opposite edge handle\.
 

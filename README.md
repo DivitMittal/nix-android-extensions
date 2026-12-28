@@ -24,7 +24,7 @@ ______________________________________________________________________
 [nix-android](https://github.com/devindudeman/nix-android) converges what an
 unprivileged `adb shell` can reach. These modules extend the same option tree to
 state with no management API: private app stores, root-manager policy, hook
-frameworks and media-indexed storage. 20 modules over a shared base, 172 device-free tests.
+frameworks and media-indexed storage. 21 modules over a shared base, 210 device-free tests.
 
 | Domain | Coverage |
 | --- | --- |
@@ -34,7 +34,7 @@ frameworks and media-indexed storage. 20 modules over a shared base, 172 device-
 | Enterprise restrictions | Managed app configuration |
 | Preference stores | SharedPreferences and [Proto DataStore](https://developer.android.com/topic/libraries/architecture/datastore), across launcher, gesture, power, notification and audio-DSP apps |
 | Shared storage | [KOReader](https://github.com/koreader/koreader), keyboard layouts, notification sounds |
-| Synchronisation and mail | [Syncthing](https://github.com/researchxxl/syncthing-android) topology, [Thunderbird](https://github.com/thunderbird/thunderbird-android) account import |
+| Synchronisation and mail | [Syncthing](https://github.com/researchxxl/syncthing-android) topology, [Thunderbird](https://github.com/thunderbird/thunderbird-android) account import, [DAVx5](https://github.com/bitfireAT/davx5-ose) accounts |
 | Browser | Extension declarations for [Titanium](https://github.com/jqssun/android-titanium-browser) |
 
 ## Model
@@ -60,7 +60,7 @@ apart from the upstream convergence engine, and no management agent is installed
 | Partial merge | App preferences, Vector settings, Syncthing peers and folders | Preserved |
 | Exact set | Root grants, update detachment, removed packages | Revoked |
 | Exact document | Managed app restrictions | Replaced per listed package |
-| One-shot import | Mail accounts | Outside control after import |
+| One-shot import | Mail, calendar and contact accounts | Outside control after import |
 
 `null` means unmanaged and an empty value means cleared.
 

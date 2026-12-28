@@ -12,6 +12,16 @@
       "ro.product.device" = "example";
     };
 
+    davx5 = {
+      enable = true;
+      accounts.personal = {
+        userName = "user@example.com";
+        imap.host = "imap.example.com";
+      };
+      passwordCommand = name: ["pass" "email/${name}"];
+      servers."imap.example.com" = ["https://dav.example.com/%u/"];
+    };
+
     enforcedoze = {
       enable = true;
       allow = ["com.tailscale.ipn"];
