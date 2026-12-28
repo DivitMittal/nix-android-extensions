@@ -66,7 +66,61 @@
 
     thunderbird = {
       enable = true;
+      bwsProjectId = "00000000-0000-0000-0000-000000000000";
+      passwordAliases.personal = "personal_mail";
       passwordSecret = "/run/agenix/app-passwords";
+      accounts.personal = {
+        realName = "Example User";
+        address = "user@example.com";
+        userName = "user@example.com";
+        imap = {
+          host = "imap.example.com";
+          port = 993;
+          tls = {
+            enable = true;
+            useStartTls = false;
+          };
+        };
+        smtp = {
+          host = "smtp.example.com";
+          port = 465;
+          tls = {
+            enable = true;
+            useStartTls = false;
+          };
+        };
+        thunderbird = {
+          enable = true;
+          settings = _: {};
+        };
+      };
+      accounts.work = {
+        realName = "Example Work";
+        address = "work@example.com";
+        userName = "work@example.com";
+        imap = {
+          host = "imap.example.com";
+          port = 993;
+          tls = {
+            enable = true;
+            useStartTls = false;
+          };
+        };
+        smtp = {
+          host = "smtp.example.com";
+          port = 587;
+          tls = {
+            enable = true;
+            useStartTls = true;
+          };
+        };
+        thunderbird = {
+          enable = true;
+          settings = id: {
+            "mail.server.server_${id}.authMethod" = 10;
+          };
+        };
+      };
     };
 
     termux-launcher = {
