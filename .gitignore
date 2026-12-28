@@ -11,3 +11,25 @@ result-*
 
 ## git pre-commit hooks (handled via cachix/git-hooks)
 .pre-commit-config.yaml
+
+## Agent Tools
+.serena/
+.omo/
+
+## APM — generated; do not edit directly
+apm_modules/
+.apm-local/
+.claude/
+.codex/
+.opencode/
+.mcp.json
+opencode.json
+AGENTS.md
+**/AGENTS.md
+CLAUDE.md
+**/CLAUDE.md
+GEMINI.md
+**/GEMINI.md
+
+## git worktrees kept inside the project directory
+.worktrees/

@@ -1,0 +1,32 @@
+name: nix-android-extensions
+version: 1.0.0
+description: Declarative Android device management extensions for nix-android with typed Nix modules and controller-side reconciliation
+author: DivitMittal
+license: LicenseRef-HONCL-1.0
+targets:
+  - claude
+  - codex
+  - opencode
+type: instructions
+
+dependencies:
+  mcp:
+    - name: serena
+      registry: false
+      transport: stdio
+      command: uvx
+      args:
+        - --from
+        - git+https://github.com/oraios/serena
+        - serena
+        - start-mcp-server
+        - --context
+        - claude-code
+        - --project
+        - .
+    - name: nixos
+      registry: false
+      transport: stdio
+      command: uvx
+      args:
+        - mcp-nixos

@@ -1,0 +1,97 @@
+lockfile_version: '2'
+apm_version: 1.0.2
+manifest_targets:
+- claude
+- codex
+- opencode
+dependencies: []
+deployments:
+- kind: uri
+  target: mcp
+  value: nixos
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:cc08d6966940006cd9651822e34c387174338918a4498c44f1b816bb3064ba67
+- kind: uri
+  target: mcp
+  value: serena
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:304054100bc1b79e32253501a15a23c748f0be880d7808220992ffeed8c41b27
+- kind: uri
+  target: mcp
+  value: nixos
+  runtime: codex
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:ccc5b1308bd256d120c97730bc7326c05ca0c3d45bcbf5ad91206a9a62d856e6
+- kind: uri
+  target: mcp
+  value: serena
+  runtime: codex
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:a06b0b96d167959c3cdb013de85345d1612e688ee4e1ca6b0bf254b9c05c1fad
+- kind: uri
+  target: mcp
+  value: nixos
+  runtime: opencode
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:0df3b534e5db09e9b530ecac13e7ef8a7e4eddfbb5afdb8c877f46d80fc9dea3
+- kind: uri
+  target: mcp
+  value: serena
+  runtime: opencode
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:64159be0f4b89fb3e863623df2ae12ca5c3da6ab9d768d84de648801a517cd92
+mcp_servers:
+- nixos
+- serena
+mcp_configs:
+  nixos:
+    name: nixos
+    transport: stdio
+    args:
+    - mcp-nixos
+    registry: false
+    command: uvx
+  serena:
+    name: serena
+    transport: stdio
+    args:
+    - --from
+    - git+https://github.com/oraios/serena
+    - serena
+    - start-mcp-server
+    - --context
+    - claude-code
+    - --project
+    - .
+    registry: false
+    command: uvx
+mcp_target_servers:
+  claude:
+  - nixos
+  - serena
+  codex:
+  - nixos
+  - serena
+  opencode:
+  - nixos
+  - serena
