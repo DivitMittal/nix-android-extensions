@@ -107,7 +107,7 @@ in {
           serial="''${1:?usage: ${prefix}-thunderbird SERIAL}"
           agenix_dir="''${AGENIX_DIR:-$HOME/.ssh/agenix}"
           secret="''${TB_PASSWORDS_FILE:-${cfg.passwordSecret}}"
-          [[ -r $secret ]] || { echo "missing $secret (add comms/email/app-passwords.age to infra-nixCfg-secrets)" >&2; exit 1; }
+          [[ -r $secret ]] || { echo "missing $secret (add comms/email/app-passwords.age to secrets)" >&2; exit 1; }
 
           ids=()
           for k in "$agenix_dir/id_mlkem" "$agenix_dir/id_ed25519"; do
